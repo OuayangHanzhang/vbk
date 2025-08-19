@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -Wextra -pthread -O2 -DNDEBUG CMakeFiles/vblk-server.dir/src/common/util.c.o CMakeFiles/vblk-server.dir/src/server/device.c.o CMakeFiles/vblk-server.dir/src/server/server_main.c.o -o vblk-server  -lpthread 

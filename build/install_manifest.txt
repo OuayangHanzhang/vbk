@@ -1,0 +1,8 @@
+/usr/bin/vblk-server
+/usr/bin/vblk-cli-short
+/usr/bin/vblk-cli-persist
+/usr/bin/scripts/test_connection_comparison.sh
+/usr/bin/scripts/test_reconnect_recovery.sh
+/usr/bin/scripts/clean_artifacts.sh
+/usr/bin/scripts/test_multi.sh
+/usr/share/doc/vblk/README.md

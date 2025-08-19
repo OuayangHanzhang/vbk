@@ -1,0 +1,1 @@
+/usr/bin/cc  -Wall -Wextra -pthread -O2 -DNDEBUG CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o -o vblk-cli-persist  -lpthread 
