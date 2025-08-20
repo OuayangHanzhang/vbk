@@ -1,7 +1,0 @@
-help
-devices
-create test1 268435456 16
-start test1
-devices
-use test1
-quit

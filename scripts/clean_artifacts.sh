@@ -23,6 +23,9 @@ rm -f data*.bin
 rm -f output*.bin
 rm -f out*.bin
 rm -f file*.bin
+rm -f tmp_*.bin tmp_*.txt tmp_*.json
+rm -f r.bin blk512.bin
+rm -f vblk-cli-persist.old
 
 # 删除调试和日志文件
 rm -f cli_dbg*.log cli_err.log dbg.log server.pid
@@ -48,6 +51,6 @@ fi
 echo "=== 清理完成 ==="
 echo "保留的文件："
 echo "  - 源代码 (src/)"
-echo "  - 编译后的二进制文件 (vblk-server, vblk-cli2等)"
+echo "  - 编译后的二进制文件 (vblk-server, vblk-cli-persist, vblk-cli-short)"
 echo "  - 项目文档 (README.md, Makefile)"
 echo "  - 核心测试脚本 (scripts/test_multi.sh)"
