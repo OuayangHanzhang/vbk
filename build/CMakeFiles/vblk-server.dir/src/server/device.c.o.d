@@ -1,6 +1,6 @@
 CMakeFiles/vblk-server.dir/src/server/device.c.o: \
- /home/qzq/test/src/server/device.c /usr/include/stdc-predef.h \
- /home/qzq/test/src/server/device.h \
+ /home/qzq/code/vbk/src/server/device.c /usr/include/stdc-predef.h \
+ /home/qzq/code/vbk/src/server/device.h \
  /usr/lib/gcc/x86_64-linux-gnu/11/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
  /usr/include/features.h /usr/include/features-time64.h \
@@ -40,8 +40,9 @@ CMakeFiles/vblk-server.dir/src/server/device.c.o: \
  /usr/include/x86_64-linux-gnu/bits/struct_mutex.h \
  /usr/include/x86_64-linux-gnu/bits/struct_rwlock.h \
  /usr/lib/gcc/x86_64-linux-gnu/11/include/stdbool.h \
- /home/qzq/test/src/server/../common/protocol.h /usr/include/pthread.h \
- /usr/include/sched.h /usr/include/x86_64-linux-gnu/bits/sched.h \
+ /home/qzq/code/vbk/src/server/../common/protocol.h \
+ /usr/include/pthread.h /usr/include/sched.h \
+ /usr/include/x86_64-linux-gnu/bits/sched.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_sched_param.h \
  /usr/include/x86_64-linux-gnu/bits/cpu-set.h /usr/include/time.h \
  /usr/include/x86_64-linux-gnu/bits/time.h \
@@ -120,6 +121,6 @@ CMakeFiles/vblk-server.dir/src/server/device.c.o: \
  /usr/include/x86_64-linux-gnu/asm/errno.h \
  /usr/include/asm-generic/errno.h /usr/include/asm-generic/errno-base.h \
  /usr/include/x86_64-linux-gnu/bits/types/error_t.h \
- /home/qzq/test/src/server/../common/util.h \
- /home/qzq/test/src/server/../common/vring_helper.h \
+ /home/qzq/code/vbk/src/server/../common/util.h \
+ /home/qzq/code/vbk/src/server/../common/vring_helper.h \
  /usr/include/x86_64-linux-gnu/sys/time.h

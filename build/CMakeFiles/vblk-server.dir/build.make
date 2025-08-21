@@ -53,10 +53,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/qzq/test
+CMAKE_SOURCE_DIR = /home/qzq/code/vbk
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/qzq/test/build
+CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/vblk-server.dir/depend.make
@@ -72,44 +72,44 @@ include CMakeFiles/vblk-server.dir/flags.make
 CMakeFiles/vblk-server.dir/src/common/util.c.o: CMakeFiles/vblk-server.dir/flags.make
 CMakeFiles/vblk-server.dir/src/common/util.c.o: ../src/common/util.c
 CMakeFiles/vblk-server.dir/src/common/util.c.o: CMakeFiles/vblk-server.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building C object CMakeFiles/vblk-server.dir/src/common/util.c.o"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/common/util.c.o -MF CMakeFiles/vblk-server.dir/src/common/util.c.o.d -o CMakeFiles/vblk-server.dir/src/common/util.c.o -c /home/qzq/test/src/common/util.c
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building C object CMakeFiles/vblk-server.dir/src/common/util.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/common/util.c.o -MF CMakeFiles/vblk-server.dir/src/common/util.c.o.d -o CMakeFiles/vblk-server.dir/src/common/util.c.o -c /home/qzq/code/vbk/src/common/util.c
 
 CMakeFiles/vblk-server.dir/src/common/util.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/vblk-server.dir/src/common/util.c.i"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/test/src/common/util.c > CMakeFiles/vblk-server.dir/src/common/util.c.i
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/code/vbk/src/common/util.c > CMakeFiles/vblk-server.dir/src/common/util.c.i
 
 CMakeFiles/vblk-server.dir/src/common/util.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/vblk-server.dir/src/common/util.c.s"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/test/src/common/util.c -o CMakeFiles/vblk-server.dir/src/common/util.c.s
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/code/vbk/src/common/util.c -o CMakeFiles/vblk-server.dir/src/common/util.c.s
 
 CMakeFiles/vblk-server.dir/src/server/device.c.o: CMakeFiles/vblk-server.dir/flags.make
 CMakeFiles/vblk-server.dir/src/server/device.c.o: ../src/server/device.c
 CMakeFiles/vblk-server.dir/src/server/device.c.o: CMakeFiles/vblk-server.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/vblk-server.dir/src/server/device.c.o"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/server/device.c.o -MF CMakeFiles/vblk-server.dir/src/server/device.c.o.d -o CMakeFiles/vblk-server.dir/src/server/device.c.o -c /home/qzq/test/src/server/device.c
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/vblk-server.dir/src/server/device.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/server/device.c.o -MF CMakeFiles/vblk-server.dir/src/server/device.c.o.d -o CMakeFiles/vblk-server.dir/src/server/device.c.o -c /home/qzq/code/vbk/src/server/device.c
 
 CMakeFiles/vblk-server.dir/src/server/device.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/vblk-server.dir/src/server/device.c.i"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/test/src/server/device.c > CMakeFiles/vblk-server.dir/src/server/device.c.i
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/code/vbk/src/server/device.c > CMakeFiles/vblk-server.dir/src/server/device.c.i
 
 CMakeFiles/vblk-server.dir/src/server/device.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/vblk-server.dir/src/server/device.c.s"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/test/src/server/device.c -o CMakeFiles/vblk-server.dir/src/server/device.c.s
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/code/vbk/src/server/device.c -o CMakeFiles/vblk-server.dir/src/server/device.c.s
 
 CMakeFiles/vblk-server.dir/src/server/server_main.c.o: CMakeFiles/vblk-server.dir/flags.make
 CMakeFiles/vblk-server.dir/src/server/server_main.c.o: ../src/server/server_main.c
 CMakeFiles/vblk-server.dir/src/server/server_main.c.o: CMakeFiles/vblk-server.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/vblk-server.dir/src/server/server_main.c.o"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/server/server_main.c.o -MF CMakeFiles/vblk-server.dir/src/server/server_main.c.o.d -o CMakeFiles/vblk-server.dir/src/server/server_main.c.o -c /home/qzq/test/src/server/server_main.c
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/vblk-server.dir/src/server/server_main.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-server.dir/src/server/server_main.c.o -MF CMakeFiles/vblk-server.dir/src/server/server_main.c.o.d -o CMakeFiles/vblk-server.dir/src/server/server_main.c.o -c /home/qzq/code/vbk/src/server/server_main.c
 
 CMakeFiles/vblk-server.dir/src/server/server_main.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/vblk-server.dir/src/server/server_main.c.i"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/test/src/server/server_main.c > CMakeFiles/vblk-server.dir/src/server/server_main.c.i
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/code/vbk/src/server/server_main.c > CMakeFiles/vblk-server.dir/src/server/server_main.c.i
 
 CMakeFiles/vblk-server.dir/src/server/server_main.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/vblk-server.dir/src/server/server_main.c.s"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/test/src/server/server_main.c -o CMakeFiles/vblk-server.dir/src/server/server_main.c.s
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/code/vbk/src/server/server_main.c -o CMakeFiles/vblk-server.dir/src/server/server_main.c.s
 
 # Object files for target vblk-server
 vblk__server_OBJECTS = \
@@ -125,7 +125,7 @@ vblk-server: CMakeFiles/vblk-server.dir/src/server/device.c.o
 vblk-server: CMakeFiles/vblk-server.dir/src/server/server_main.c.o
 vblk-server: CMakeFiles/vblk-server.dir/build.make
 vblk-server: CMakeFiles/vblk-server.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Linking C executable vblk-server"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Linking C executable vblk-server"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/vblk-server.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
@@ -137,6 +137,6 @@ CMakeFiles/vblk-server.dir/clean:
 .PHONY : CMakeFiles/vblk-server.dir/clean
 
 CMakeFiles/vblk-server.dir/depend:
-	cd /home/qzq/test/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/test /home/qzq/test /home/qzq/test/build /home/qzq/test/build /home/qzq/test/build/CMakeFiles/vblk-server.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/qzq/code/vbk/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/code/vbk /home/qzq/code/vbk /home/qzq/code/vbk/build /home/qzq/code/vbk/build /home/qzq/code/vbk/build/CMakeFiles/vblk-server.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/vblk-server.dir/depend
 

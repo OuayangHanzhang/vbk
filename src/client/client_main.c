@@ -1,3 +1,8 @@
+/*
+ * client_main.c
+ * ---------------------------------
+ * 低层测试入口：接受原始 JSON 命令参数并发送至服务器，支持接收附带 FDs。
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

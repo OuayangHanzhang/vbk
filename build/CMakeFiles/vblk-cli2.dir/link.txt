@@ -1,1 +1,0 @@
-/usr/bin/cc  -Wall -Wextra -pthread -O2 -DNDEBUG CMakeFiles/vblk-cli2.dir/src/client/cli_multi.c.o CMakeFiles/vblk-cli2.dir/src/common/util.c.o -o vblk-cli2  -lpthread 

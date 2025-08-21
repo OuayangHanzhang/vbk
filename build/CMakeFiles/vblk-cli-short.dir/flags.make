@@ -4,7 +4,7 @@
 # compile C with /usr/bin/cc
 C_DEFINES = 
 
-C_INCLUDES = -I/home/qzq/test/src/common -I/home/qzq/test/src/server -I/home/qzq/test/src/client
+C_INCLUDES = -I/home/qzq/code/vbk/src/common -I/home/qzq/code/vbk/src/server -I/home/qzq/code/vbk/src/client
 
 C_FLAGS =  -Wall -Wextra -pthread -O2 -DNDEBUG -std=gnu11
 

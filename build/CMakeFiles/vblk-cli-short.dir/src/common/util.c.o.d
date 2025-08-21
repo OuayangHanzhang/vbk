@@ -1,6 +1,6 @@
 CMakeFiles/vblk-cli-short.dir/src/common/util.c.o: \
- /home/qzq/test/src/common/util.c /usr/include/stdc-predef.h \
- /home/qzq/test/src/common/util.h \
+ /home/qzq/code/vbk/src/common/util.c /usr/include/stdc-predef.h \
+ /home/qzq/code/vbk/src/common/util.h \
  /usr/lib/gcc/x86_64-linux-gnu/11/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
  /usr/include/features.h /usr/include/features-time64.h \

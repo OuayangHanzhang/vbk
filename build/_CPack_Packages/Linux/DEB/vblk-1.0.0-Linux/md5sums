@@ -1,8 +1,0 @@
-d1ba6f2fbe08dcecb2f7180bc0365d55  usr/bin/scripts/clean_artifacts.sh
-cbd1001d176a7b5060b7ecbc0bcfa741  usr/bin/scripts/test_connection_comparison.sh
-7dbef2420366e52052d3cb46a5de4a55  usr/bin/scripts/test_multi.sh
-b8c00df1fe71baba70875842c5d428a9  usr/bin/scripts/test_reconnect_recovery.sh
-221c1b49d790998162cd1126cf240407  usr/bin/vblk-cli-persist
-fdf0a5ccf54d991e9a9b7ef8fbf0c8d9  usr/bin/vblk-cli-short
-d97c4c9b7826fc5bb039cc2ff149ac5f  usr/bin/vblk-server
-6c503e027b07cfdfa080011fe9f73c45  usr/share/doc/vblk/README.md

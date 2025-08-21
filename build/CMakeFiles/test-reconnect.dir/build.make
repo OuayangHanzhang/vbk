@@ -53,10 +53,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/qzq/test
+CMAKE_SOURCE_DIR = /home/qzq/code/vbk
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/qzq/test/build
+CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # Utility rule file for test-reconnect.
 
@@ -68,8 +68,8 @@ include CMakeFiles/test-reconnect.dir/progress.make
 
 CMakeFiles/test-reconnect: vblk-server
 CMakeFiles/test-reconnect: vblk-cli-short
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running reconnect recovery test"
-	cd /home/qzq/test && /home/qzq/test/scripts/test_reconnect_recovery.sh
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running reconnect recovery test"
+	cd /home/qzq/code/vbk && /home/qzq/code/vbk/scripts/test_reconnect_recovery.sh
 
 test-reconnect: CMakeFiles/test-reconnect
 test-reconnect: CMakeFiles/test-reconnect.dir/build.make
@@ -84,6 +84,6 @@ CMakeFiles/test-reconnect.dir/clean:
 .PHONY : CMakeFiles/test-reconnect.dir/clean
 
 CMakeFiles/test-reconnect.dir/depend:
-	cd /home/qzq/test/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/test /home/qzq/test /home/qzq/test/build /home/qzq/test/build /home/qzq/test/build/CMakeFiles/test-reconnect.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/qzq/code/vbk/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/code/vbk /home/qzq/code/vbk /home/qzq/code/vbk/build /home/qzq/code/vbk/build /home/qzq/code/vbk/build/CMakeFiles/test-reconnect.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/test-reconnect.dir/depend
 

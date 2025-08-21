@@ -1,3 +1,12 @@
+/*
+ * cli.c (短连接单设备 CLI)
+ * ---------------------------------
+ * 特点:
+ *  - 每条命令使用一次性 Unix 域套接字连接
+ *  - 仅维护单个当前设备 (g_dev)
+ *  - 支持同步与简单异步 (提交失败时以 pending 队列缓存)
+ *  - 自动尝试附着已有设备 (auto_attach_first_device)
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,33 +23,33 @@
 #define SOCK_PATH "/tmp/vblk.sock"
 
 struct session_dev {
-    char name[64];
-    int fd_vq;
-    int fd_data;
-    void *vq_base;
-    void *data_base;
-    size_t vq_size;
-    size_t data_size;
-    unsigned depth;
-    int ready;
+    char name[64];            // 设备名
+    int fd_vq;                // vring FD
+    int fd_data;              // data FD
+    void *vq_base;            // vring 映射基址
+    void *data_base;          // data 映射基址
+    size_t vq_size;           // vring 区大小
+    size_t data_size;         // data 区大小
+    unsigned depth;           // 队列深度
+    int ready;                // 已启动标志
     struct vblk_vring_header *hdr;
     struct vring_desc *desc;
     struct vring_avail *avail;
     struct vring_used *used;
-    uint16_t last_used; // 已消费的 used idx
-    uint8_t *desc_in_use; // 动态数组 depth 大小
+    uint16_t last_used;       // 已消费的 used->idx
+    uint8_t *desc_in_use;     // 本地描述符占用位图
 };
 
 static struct session_dev g_dev; // 单设备示例，可扩展
 static uint32_t g_req_id=1;
 static int auto_attached_once=0;
 static uint16_t alloc_cursor=0; // 轮转分配起点
-// 简单 pending 多分片异步请求
+/* 异步分片剩余请求 (队列忙时挂起) */
 struct pending_req { int used; int is_write; char file[128]; uint64_t offset; size_t remaining; };
 static struct pending_req pendings[32];
 static void try_resume_pending();
 
-// forward declarations
+// 前置声明
 static int recv_fds_json(int sock, int *fds, int maxfds, char *json, size_t jsonsz);
 static void map_header_and_sections();
 static int auto_attach_first_device();
@@ -68,6 +77,7 @@ static int recv_fds_json(int sock, int *fds, int maxfds, char *json, size_t json
     return nfds;
 }
 
+/* 基于 header 偏移建立 desc/avail/used 指针并初始化本地状态 */
 static void map_header_and_sections(){
     if(!g_dev.vq_base) return;
     g_dev.hdr = (struct vblk_vring_header*)g_dev.vq_base;
@@ -146,7 +156,7 @@ static struct task_entry tasks[512]; static int task_count=0; // 支持更多任
 static struct task_entry* task_add(uint32_t req_id){ if(task_count<512){ tasks[task_count].req_id=req_id; tasks[task_count].done=0; return &tasks[task_count++]; } return NULL; }
 
 static void free_chain(uint16_t head){
-    // 释放描述符链 (header->...->resp)
+    /* 释放描述符链 (header->...->resp) */
     uint16_t cur = head; int hops=0;
     while(1){
         if(cur >= g_dev.depth) { fprintf(stderr,"[free_chain] cur=%u out of bounds\n",cur); break; }
@@ -158,6 +168,7 @@ static void free_chain(uint16_t head){
     }
 }
 
+/* 轮询 used ring 完成的请求，回写 READ 数据并释放描述符链 */
 static void poll_completions(int print_all){
     if(!g_dev.used || !g_dev.desc) return;
     while(g_dev.last_used != g_dev.used->idx){
@@ -198,6 +209,7 @@ static void poll_completions(int print_all){
     try_resume_pending();
 }
 
+/* 分配一组连续 (逻辑顺序) 描述符编号，失败回滚 */
 static int alloc_descs(int need, uint16_t *indices){
     int found=0; if(need <=0 || need > (int)g_dev.depth) return -1;
     int scanned=0; uint16_t idx=alloc_cursor;
@@ -217,6 +229,11 @@ static int alloc_descs(int need, uint16_t *indices){
 
 static int outstanding_tasks(){ int c=0; for(int i=0;i<task_count;i++) if(!tasks[i].done) c++; return c; }
 
+/*
+ * submit_one:
+ *   将长度分片 (chunk) -> 构造 head + data* + resp 描述符链 -> 写入 avail
+ *   同步模式阻塞直至完成；异步模式留待 poll_completions 回收
+ */
 static void submit_one(int is_write, const char *file, uint64_t offset, size_t length, int async){
     if(length==0) return;
     size_t max_chunk = VBLK_MAX_DESC_DATA * (g_dev.depth - 2);
@@ -275,6 +292,7 @@ static void cmd_status_server(){
 } 
 
 
+/* 交互式 REPL 循环 */
 static void repl(){
     char line[256];
     while(1){
@@ -299,6 +317,7 @@ static void repl(){
     }
 }
 
+/* 尝试重新提交挂起的异步分片请求 */
 static void try_resume_pending(){
     if(!g_dev.ready) return;
     for(int pi=0; pi<32; pi++){

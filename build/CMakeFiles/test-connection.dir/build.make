@@ -53,10 +53,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/qzq/test
+CMAKE_SOURCE_DIR = /home/qzq/code/vbk
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/qzq/test/build
+CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # Utility rule file for test-connection.
 
@@ -69,8 +69,8 @@ include CMakeFiles/test-connection.dir/progress.make
 CMakeFiles/test-connection: vblk-server
 CMakeFiles/test-connection: vblk-cli-short
 CMakeFiles/test-connection: vblk-cli-persist
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running connection mode comparison test"
-	cd /home/qzq/test && /home/qzq/test/scripts/test_connection_comparison.sh
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running connection mode comparison test"
+	cd /home/qzq/code/vbk && /home/qzq/code/vbk/scripts/test_connection_comparison.sh
 
 test-connection: CMakeFiles/test-connection
 test-connection: CMakeFiles/test-connection.dir/build.make
@@ -85,6 +85,6 @@ CMakeFiles/test-connection.dir/clean:
 .PHONY : CMakeFiles/test-connection.dir/clean
 
 CMakeFiles/test-connection.dir/depend:
-	cd /home/qzq/test/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/test /home/qzq/test /home/qzq/test/build /home/qzq/test/build /home/qzq/test/build/CMakeFiles/test-connection.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/qzq/code/vbk/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/code/vbk /home/qzq/code/vbk /home/qzq/code/vbk/build /home/qzq/code/vbk/build /home/qzq/code/vbk/build/CMakeFiles/test-connection.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/test-connection.dir/depend
 

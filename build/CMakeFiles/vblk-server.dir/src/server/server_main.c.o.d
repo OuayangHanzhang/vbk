@@ -1,5 +1,5 @@
 CMakeFiles/vblk-server.dir/src/server/server_main.c.o: \
- /home/qzq/test/src/server/server_main.c /usr/include/stdc-predef.h \
+ /home/qzq/code/vbk/src/server/server_main.c /usr/include/stdc-predef.h \
  /usr/include/stdio.h \
  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
  /usr/include/features.h /usr/include/features-time64.h \
@@ -101,12 +101,12 @@ CMakeFiles/vblk-server.dir/src/server/server_main.c.o: \
  /usr/include/x86_64-linux-gnu/bits/wchar.h \
  /usr/include/x86_64-linux-gnu/bits/stdint-uintn.h \
  /usr/lib/gcc/x86_64-linux-gnu/11/include/stdbool.h \
- /home/qzq/test/src/server/../common/protocol.h \
- /home/qzq/test/src/server/../common/util.h /usr/include/time.h \
+ /home/qzq/code/vbk/src/server/../common/protocol.h \
+ /home/qzq/code/vbk/src/server/../common/util.h /usr/include/time.h \
  /usr/include/x86_64-linux-gnu/bits/time.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_tm.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_itimerspec.h \
- /home/qzq/test/src/server/device.h /usr/include/pthread.h \
+ /home/qzq/code/vbk/src/server/device.h /usr/include/pthread.h \
  /usr/include/sched.h /usr/include/x86_64-linux-gnu/bits/sched.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_sched_param.h \
  /usr/include/x86_64-linux-gnu/bits/cpu-set.h \

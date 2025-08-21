@@ -53,10 +53,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/qzq/test
+CMAKE_SOURCE_DIR = /home/qzq/code/vbk
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/qzq/test/build
+CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # Utility rule file for clean-artifacts.
 
@@ -67,8 +67,8 @@ include CMakeFiles/clean-artifacts.dir/compiler_depend.make
 include CMakeFiles/clean-artifacts.dir/progress.make
 
 CMakeFiles/clean-artifacts:
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Cleaning vblk artifacts"
-	cd /home/qzq/test && /home/qzq/test/scripts/clean_artifacts.sh
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Cleaning vblk artifacts"
+	cd /home/qzq/code/vbk && /home/qzq/code/vbk/scripts/clean_artifacts.sh
 
 clean-artifacts: CMakeFiles/clean-artifacts
 clean-artifacts: CMakeFiles/clean-artifacts.dir/build.make
@@ -83,6 +83,6 @@ CMakeFiles/clean-artifacts.dir/clean:
 .PHONY : CMakeFiles/clean-artifacts.dir/clean
 
 CMakeFiles/clean-artifacts.dir/depend:
-	cd /home/qzq/test/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/test /home/qzq/test /home/qzq/test/build /home/qzq/test/build /home/qzq/test/build/CMakeFiles/clean-artifacts.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/qzq/code/vbk/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/code/vbk /home/qzq/code/vbk /home/qzq/code/vbk/build /home/qzq/code/vbk/build /home/qzq/code/vbk/build/CMakeFiles/clean-artifacts.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/clean-artifacts.dir/depend
 

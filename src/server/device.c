@@ -1,3 +1,12 @@
+/*
+ * device.c
+ * ---------------------------------
+ * 服务器端设备生命周期与 IO 处理：
+ *  - vblk_create / vblk_delete / vblk_start
+ *  - 初始化 vring 共享内存布局 (desc/avail/used + data)
+ *  - worker 线程循环读取 avail ring -> handle_one -> 写入 used ring
+ *  - 基本自适应节流统计 (当前 adaptive_limit 未直接限制处理，仅打印调整)
+ */
 #define _GNU_SOURCE
 #include "device.h"
 #include <stdlib.h>
@@ -16,6 +25,7 @@
 #include <pthread.h>
 #include <sys/time.h>
 
+/* 精确到微秒的时间戳 */
 static uint64_t get_time_us() {
     struct timeval tv;
     gettimeofday(&tv, NULL);
@@ -33,6 +43,12 @@ struct vblk_device* vblk_find(const char *name){
     return NULL;
 }
 
+/*
+ * init_vring_memory:
+ *   1. 计算 vring 布局所需大小 (header + desc + avail + used)
+ *   2. 使用 memfd_create 创建匿名共享 FD 并 ftruncate
+ *   3. mmap 后写入 header 含 offsets
+ */
 static int init_vring_memory(struct vblk_device *d, char *err, size_t errlen){
     size_t depth = d->depth;
     size_t desc_sz = sizeof(struct vring_desc)*depth;
@@ -116,10 +132,16 @@ int vblk_delete(const char *name, char *err, size_t errlen){
 }
 
 int vblk_process_kick(struct vblk_device *d){
-    // TODO: 处理请求 (后续实现)
+    /* 预留: 外部显式触发处理 (当前 worker 已自动轮询) */
     return 0;
 }
 
+/*
+ * handle_one:
+ *   解析 head 描述符 -> 遍历数据描述符 (直到 WRITE 标记的响应描述符)
+ *   根据 req->type 执行 pwrite/pread，构造响应头并写入 used ring。
+ *   收集请求延迟用于自适应统计。
+ */
 static void handle_one(struct vblk_device *d, uint16_t head){
     uint64_t start_time = get_time_us();
     d->in_flight++; // track busy
@@ -199,6 +221,10 @@ static void handle_one(struct vblk_device *d, uint16_t head){
     }
 }
 
+/*
+ * worker_thread:
+ *   持续检查 avail ring 的新 head，逐个调用 handle_one；简单 usleep 轮询实现。
+ */
 static void* worker_thread(void *arg){
     struct vblk_device *d = (struct vblk_device*)arg;
     while(!d->stop_worker){
@@ -243,6 +269,7 @@ void vblk_debug_dump(){
     for(int i=0;i<VBLK_MAX_DEV;i++) if(g_devices[i].name[0]) fprintf(stderr," slot %d name=%s state=%d depth=%u\n", i,g_devices[i].name,g_devices[i].state,g_devices[i].depth);
 }
 
+/* 备用实现 (未使用): 单次处理逻辑的另一版本 */
 static void handle_req(struct vblk_device *d, uint16_t head){
     if(head >= d->depth) return;
     struct vring_desc *desc = d->mem.desc;

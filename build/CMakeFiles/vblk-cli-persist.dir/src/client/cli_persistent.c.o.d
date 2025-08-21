@@ -1,6 +1,6 @@
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o: \
- /home/qzq/test/src/client/cli_persistent.c /usr/include/stdc-predef.h \
- /usr/include/stdio.h \
+ /home/qzq/code/vbk/src/client/cli_persistent.c \
+ /usr/include/stdc-predef.h /usr/include/stdio.h \
  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
  /usr/include/features.h /usr/include/features-time64.h \
  /usr/include/x86_64-linux-gnu/bits/wordsize.h \
@@ -96,8 +96,8 @@ CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o: \
  /usr/include/x86_64-linux-gnu/bits/errno.h /usr/include/linux/errno.h \
  /usr/include/x86_64-linux-gnu/asm/errno.h \
  /usr/include/asm-generic/errno.h /usr/include/asm-generic/errno-base.h \
- /home/qzq/test/src/client/../common/protocol.h \
- /home/qzq/test/src/client/../common/util.h /usr/include/time.h \
+ /home/qzq/code/vbk/src/client/../common/protocol.h \
+ /home/qzq/code/vbk/src/client/../common/util.h /usr/include/time.h \
  /usr/include/x86_64-linux-gnu/bits/time.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_tm.h \
  /usr/include/x86_64-linux-gnu/bits/types/struct_itimerspec.h

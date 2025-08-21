@@ -8,8 +8,8 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
-  "/home/qzq/test/src/client/cli_multi.c" "CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.o" "gcc" "CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.o.d"
-  "/home/qzq/test/src/common/util.c" "CMakeFiles/vblk-cli-short.dir/src/common/util.c.o" "gcc" "CMakeFiles/vblk-cli-short.dir/src/common/util.c.o.d"
+  "/home/qzq/code/vbk/src/client/cli_multi.c" "CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.o" "gcc" "CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.o.d"
+  "/home/qzq/code/vbk/src/common/util.c" "CMakeFiles/vblk-cli-short.dir/src/common/util.c.o" "gcc" "CMakeFiles/vblk-cli-short.dir/src/common/util.c.o.d"
   )
 
 # Targets to which this target links.

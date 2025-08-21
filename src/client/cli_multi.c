@@ -1,3 +1,23 @@
+/*
+ * vblk 多设备交互 CLI
+ * ---------------------------------
+ * 主要职责：
+ * 1. 与服务器 (Unix 域套接字 /tmp/vblk.sock) 交互：create / start / reconnect / delete / status
+ * 2. 维护多个设备的会话 (session_dev) ：保存 vring / data 映射、令牌、队列使用状态
+ * 3. 组装并提交块设备请求 (READ / WRITE)，支持自动拆分与异步
+ * 4. 自适应节流：根据近期“队列满”次数调整客户端并发上限，避免过度排队
+ * 5. 重连恢复：重新 mmap ring，复位本地描述符占用，并同步已完成进度
+ *
+ * 关键数据流：
+ *   submit_rw -> 申请若干描述符 -> 构造 head(desc0) + data descs + resp(descN)
+ *             -> 推入 avail ring -> 服务器完成后放入 used ring -> poll_dev 回收
+ *
+ * 关键注意：
+ *   - 读写偏移 / 长度需 512B 对齐
+ *   - 单个请求数据长度 <= VBLK_MAX_REQ_DATA，内部再按 VBLK_MAX_DESC_DATA 分片
+ *   - 自适应节流范围：初始 depth/4，上限约 depth/2，下限 1
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,12 +34,30 @@
 #define SOCK_PATH "/tmp/vblk.sock"
 
 struct session_dev {
-    char name[64]; int fd_vq; int fd_data; void *vq_base; void *data_base; size_t vq_size; size_t data_size; unsigned depth; int ready; struct vblk_vring_header *hdr; struct vring_desc *desc; struct vring_avail *avail; struct vring_used *used; uint16_t last_used; uint8_t *desc_in_use; uint16_t alloc_cursor; uint32_t req_id_base; char token[64]; 
-    // 客户端自适应节流
-    uint32_t client_limit;  // 客户端并发限制
-    uint32_t pending_requests;  // 未完成请求数
-    uint64_t last_check_ms;     // 上次检查时间
-    uint32_t recent_busy_count; // 最近遇到busy的次数
+    char name[64];              // 设备名
+    int fd_vq;                  // vring 区域的 FD (mmap)
+    int fd_data;                // data 区域的 FD (mmap)
+    void *vq_base;              // vring 映射基址 (包含 header + desc/avail/used)
+    void *data_base;            // 数据页映射基址
+    size_t vq_size;             // vring 区域大小
+    size_t data_size;           // data 区域大小
+    unsigned depth;             // 队列深度 (desc 数量)
+    int ready;                  // 是否已 start
+    struct vblk_vring_header *hdr; // header 指针 (包含偏移 / magic / depth)
+    struct vring_desc *desc;    // 描述符数组
+    struct vring_avail *avail;  // avail ring
+    struct vring_used *used;    // used ring
+    uint16_t last_used;         // 客户端已消费的 used->idx 快照
+    uint8_t *desc_in_use;       // 位图：1=已分配，只在客户端生命周期内有效
+    uint16_t alloc_cursor;      // 环形扫描起点 (减少碎片)
+    uint32_t req_id_base;       // 递增请求 ID 基数
+    char token[64];             // 重连 token
+
+    /* 自适应节流相关：仅客户端本地逻辑，不与服务器通信 */
+    uint32_t client_limit;      // 当前允许未完成请求最大值
+    uint32_t pending_requests;  // 当前未完成请求计数
+    uint64_t last_check_ms;     // 上次调节窗口起始时间
+    uint32_t recent_busy_count; // 最近窗口内因 desc 不足而被迫等待的次数
 };
 
 static struct session_dev g_devs[16]; static int g_dev_count=0; static struct session_dev *g_cur=NULL;
@@ -45,20 +83,26 @@ static void remove_dev_idx(int idx){
 }
 static void remove_dev_name(const char *name){ for(int i=0;i<g_dev_count;i++) if(strcmp(g_devs[i].name,name)==0){ remove_dev_idx(i); break; } }
 
-static void map_sections(struct session_dev *d){ 
-    if(!d->vq_base) return; 
-    d->hdr=(struct vblk_vring_header*)d->vq_base; 
-    if(d->hdr->magic!=VBLK_VRING_MAGIC){ fprintf(stderr,"bad magic\n"); return;} 
-    d->depth=d->hdr->depth; 
-    d->desc=(struct vring_desc*)((char*)d->vq_base+d->hdr->desc_off); 
-    d->avail=(struct vring_avail*)((char*)d->vq_base+d->hdr->avail_off); 
-    d->used=(struct vring_used*)((char*)d->vq_base+d->hdr->used_off); 
-    d->last_used=0; 
-    if(d->desc_in_use) free(d->desc_in_use); 
-    d->desc_in_use=calloc(d->depth,1); 
-    d->alloc_cursor=0; 
-    // 初始化客户端自适应节流
-    d->client_limit = d->depth / 4;  // 初始限制为队列深度的1/4
+/*
+ * map_sections:
+ *   基于 header 中的偏移建立本地指针，并初始化本地管理结构：
+ *   - desc_in_use 位图重新分配 (重连/切换时清零)
+ *   - last_used 从 0 开始（重连后会再同步 used->idx）
+ *   - 初始化自适应节流窗口 (client_limit 初始为 depth/4)
+ */
+static void map_sections(struct session_dev *d){
+    if(!d->vq_base) return;
+    d->hdr=(struct vblk_vring_header*)d->vq_base;
+    if(d->hdr->magic!=VBLK_VRING_MAGIC){ fprintf(stderr,"bad magic\n"); return; }
+    d->depth=d->hdr->depth;
+    d->desc=(struct vring_desc*)((char*)d->vq_base+d->hdr->desc_off);
+    d->avail=(struct vring_avail*)((char*)d->vq_base+d->hdr->avail_off);
+    d->used =(struct vring_used *)((char*)d->vq_base+d->hdr->used_off);
+    d->last_used=0;
+    if(d->desc_in_use) free(d->desc_in_use);
+    d->desc_in_use=calloc(d->depth,1);
+    d->alloc_cursor=0;
+    d->client_limit = d->depth / 4;
     d->pending_requests = 0;
     d->last_check_ms = now_ms();
     d->recent_busy_count = 0;
@@ -80,8 +124,7 @@ static void cmd_create(const char *name,size_t size,unsigned depth){
     if(ptok){ 
         if(sscanf(ptok,"\"token\"%*[^\"]\"%63[^\"]", tmp.token)==1){ 
             printf("saved token %s\n", tmp.token); 
-            
-            // 持久化token到文件
+            // 将 token 持久化，便于进程重启后自动重连
             char token_file[128];
             snprintf(token_file, sizeof(token_file), ".vblk_token_%s", name);
             FILE *tf = fopen(token_file, "w");
@@ -117,7 +160,7 @@ static void cmd_reconnect(const char *name){
     struct session_dev *od=find_dev(name);
     char line[256]; 
     
-    // 如果内存中没有token，尝试从文件加载
+    // 若当前进程未持有 token，尝试从文件加载，用于崩溃后恢复
     if((!od || !od->token[0])) {
         char token_file[128];
         snprintf(token_file, sizeof(token_file), ".vblk_token_%s", name);
@@ -171,7 +214,7 @@ static void cmd_reconnect(const char *name){
             map_sections(&tmp);
             if(tok[0]) strncpy(tmp.token,tok,sizeof(tmp.token)-1);
             
-            // 初始化自适应节流字段
+            // 初始化自适应节流字段 (重连作为新会话起点)
             tmp.client_limit = tmp.depth / 4;
             tmp.pending_requests = 0;
             tmp.last_check_ms = now_ms();
@@ -189,7 +232,7 @@ static void cmd_reconnect(const char *name){
             map_sections(d);
             if(tok[0]) strncpy(d->token,tok,sizeof(d->token)-1);
             
-            // 重置自适应节流状态
+            // 重置自适应节流状态 (旧映射失效)
             d->client_limit = d->depth / 4;
             d->pending_requests = 0;
             d->last_check_ms = now_ms();
@@ -199,13 +242,13 @@ static void cmd_reconnect(const char *name){
             d->ready=1; 
             g_cur=d;
             
-            // 重连后恢复队列状态：同步last_used指针
+            // 重连后：同步队列消费进度，防止重复消费旧 used entries
             if(d->used) {
                 d->last_used = d->used->idx;
                 printf("重连恢复: 队列状态已同步 (used_idx=%u)\n", d->last_used);
             }
             
-            // 清理描述符状态（重连后重置所有描述符为可用）
+            // 重连后：本地描述符使用位图失效，全部清零
             if(d->desc_in_use) {
                 memset(d->desc_in_use, 0, d->depth);
                 d->alloc_cursor = 0;
@@ -227,7 +270,7 @@ static void cmd_delete(const char *name){
         if(strstr(buf,"\"ok\":true")) {
             remove_dev_name(name);
             
-            // 删除对应的token文件
+            // 清理 token 文件 (防止遗留无主设备令牌)
             char token_file[128];
             snprintf(token_file, sizeof(token_file), ".vblk_token_%s", name);
             if(unlink(token_file) == 0) {
@@ -247,11 +290,24 @@ static void cmd_status_server(){
     close(sock);
 }
 
+/*
+ * alloc_descs:
+ *   从本地位图按环形扫描方式分配 need 个未占用描述符。
+ *   - 成功: 写入 idxs[]，返回 0，更新 alloc_cursor
+ *   - 失败: 回滚已分配并返回 -1 (调用方可视为 busy 并稍后重试)
+ */
 static int alloc_descs(struct session_dev *d,int need,uint16_t *idxs){ int found=0; int scanned=0; uint16_t cur=d->alloc_cursor; while(scanned < (int)d->depth && found<need){ if(!d->desc_in_use[cur]){ d->desc_in_use[cur]=1; idxs[found++]=cur; } cur=(cur+1)%d->depth; scanned++; } if(found<need){ for(int i=0;i<found;i++) d->desc_in_use[idxs[i]]=0; return -1; } d->alloc_cursor=cur; return 0; }
 
 static struct task_entry* add_task(uint32_t id){ if(task_count>=1024) return NULL; tasks[task_count].req_id=id; tasks[task_count].done=0; return &tasks[task_count++]; }
 // static int out_tasks(){ int c=0; for(int i=0;i<task_count;i++) if(!tasks[i].done) c++; return c; }
 
+/*
+ * poll_dev:
+ *   消费 used ring 中已完成的请求：
+ *     1. 匹配任务表 -> 标记完成 / 更新 pending_requests
+ *     2. READ: 将 data desc 内容按原始 offset 写入文件
+ *     3. 释放描述符链 (位图清零)
+ */
 static void poll_dev(struct session_dev *d){
     if(!d->used) return;
     while(d->last_used != d->used->idx){
@@ -261,21 +317,17 @@ static void poll_dev(struct session_dev *d){
         for(int i=0;i<task_count;i++){
             if(tasks[i].dev==d && tasks[i].req_id==rh->req_id && !tasks[i].done){
                 tasks[i].done=1;
-                
-                // 减少pending计数
-                if(d->pending_requests > 0) d->pending_requests--;
-                
+                if(d->pending_requests > 0) d->pending_requests--; // 回收并发占位
                 if(!tasks[i].is_write){
                     FILE *fo=fopen(tasks[i].file,"r+b"); if(!fo) fo=fopen(tasks[i].file,"wb+");
                     if(fo){
-                        // Seek to original offset for proper placement
                         fseek(fo,(long)tasks[i].offset,SEEK_SET);
-                        uint16_t cur=hd->next; size_t remain=tasks[i].length; size_t file_off=tasks[i].offset;
+                        uint16_t cur=hd->next; size_t remain=tasks[i].length;
                         while(cur<d->depth && remain){
                             struct vring_desc *dc=&d->desc[cur];
                             size_t chunk=dc->len; if(chunk>remain) chunk=remain;
                             fwrite((char*)d->data_base + dc->addr,1,chunk,fo);
-                            remain-=chunk; file_off+=chunk;
+                            remain-=chunk;
                             if(!(dc->flags & VRING_DESC_F_NEXT)) break;
                             cur=dc->next;
                         }
@@ -285,112 +337,81 @@ static void poll_dev(struct session_dev *d){
                 break;
             }
         }
-        // free chain
+        // 释放描述符链
         uint16_t cur=head; int guard=0; while(1){ if(cur>=d->depth) break; struct vring_desc *desc=&d->desc[cur]; d->desc_in_use[cur]=0; if(!(desc->flags & VRING_DESC_F_NEXT)) break; cur=desc->next; if(++guard>(int)d->depth) break; }
     }
 }
 
 static void poll_all(){ for(int i=0;i<g_dev_count;i++) poll_dev(&g_devs[i]); }
 
-static void submit_rw(struct session_dev *d,int is_write,const char *file,uint64_t offset,size_t length,int async){ 
-    if(!d||!d->ready){ puts("错误：设备未就绪，请先选择并启动设备"); return;}
-    
-    // 自适应节流：检查并发限制
+/*
+ * submit_rw:
+ *   高层入口：按最大可提交尺寸切片 (chunk) 生成请求链：
+ *     head(desc0, 请求头) -> data desc(s) -> resp(descN, 写模式)
+ *   自适应节流：
+ *     - 每秒窗口评估 recent_busy_count：大于阈值降低并发，小于阈值缓慢提升
+ *     - 申请 desc 失败视为 busy 事件
+ *     - pending_requests >= client_limit 时主动等待 (轮询 + usleep)
+ */
+static void submit_rw(struct session_dev *d,int is_write,const char *file,uint64_t offset,size_t length,int async){
+    if(!d||!d->ready){ puts("错误：设备未就绪，请先选择并启动设备"); return; }
+
     uint64_t now = now_ms();
-    if(now - d->last_check_ms > 1000) {  // 每秒检查一次
-        // 根据最近busy计数调整并发限制
-        if(d->recent_busy_count > 10) {
-            if(d->client_limit > 1) d->client_limit--;  // 降低限制
-        } else if(d->recent_busy_count < 3 && d->client_limit < d->depth/2) {
-            d->client_limit++;  // 提高限制
+    if(now - d->last_check_ms > 1000){
+        if(d->recent_busy_count > 10){
+            if(d->client_limit > 1) d->client_limit--; // 降低并发
+        } else if(d->recent_busy_count < 3 && d->client_limit < d->depth/2){
+            d->client_limit++; // 适度提升
         }
         d->recent_busy_count = 0;
         d->last_check_ms = now;
         printf("[节流] 设备=%s 并发限制=%u 待处理=%u\n", d->name, d->client_limit, d->pending_requests);
     }
-    
-    // 如果超过并发限制，则等待
-    while(d->pending_requests >= d->client_limit) {
+
+    while(d->pending_requests >= d->client_limit){
         poll_all();
-        usleep(1000);  // 等待1ms后重试
+        usleep(1000);
     }
-    
-    size_t max_chunk=VBLK_MAX_DESC_DATA*(d->depth-2); 
-    if(max_chunk>VBLK_MAX_REQ_DATA) max_chunk=VBLK_MAX_REQ_DATA; 
-    size_t remaining=length; 
-    while(remaining){ 
-        size_t chunk=remaining; 
-        if(chunk>max_chunk) chunk=max_chunk; 
-        size_t data_desc=(chunk+VBLK_MAX_DESC_DATA-1)/VBLK_MAX_DESC_DATA; 
-        int need=2+data_desc; 
-        uint16_t idxs[64]; 
-        if(alloc_descs(d,need,idxs)<0){ 
-            d->recent_busy_count++;  // 记录busy事件
-            poll_all(); 
-            usleep(500); 
-            continue; 
-        } 
-        uint16_t head=idxs[0],resp=idxs[need-1]; 
-        uint32_t req_id=++d->req_id_base; 
-        struct vblk_req_header *rh=(struct vblk_req_header*)((char*)d->data_base + head*4096); 
-        rh->type=is_write?VBLK_REQ_WRITE:VBLK_REQ_READ; 
-        rh->offset=offset; 
-        rh->length=chunk; 
-        rh->req_id=req_id; 
-        d->desc[head].addr=head*4096; 
-        d->desc[head].len=sizeof(*rh); 
-        d->desc[head].flags=VRING_DESC_F_NEXT; 
-        d->desc[head].next=idxs[1]; 
-        FILE *wf=NULL; 
+
+    size_t max_chunk=VBLK_MAX_DESC_DATA*(d->depth-2);
+    if(max_chunk>VBLK_MAX_REQ_DATA) max_chunk=VBLK_MAX_REQ_DATA;
+    size_t remaining=length;
+    while(remaining){
+        size_t chunk=remaining; if(chunk>max_chunk) chunk=max_chunk;
+        size_t data_desc=(chunk+VBLK_MAX_DESC_DATA-1)/VBLK_MAX_DESC_DATA;
+        int need=2+data_desc; // head + data_desc + resp
+        uint16_t idxs[64];
+        if(alloc_descs(d,need,idxs)<0){
+            d->recent_busy_count++;
+            poll_all();
+            usleep(500);
+            continue;
+        }
+        uint16_t head=idxs[0],resp=idxs[need-1];
+        uint32_t req_id=++d->req_id_base;
+        struct vblk_req_header *rh=(struct vblk_req_header*)((char*)d->data_base + head*4096);
+        rh->type=is_write?VBLK_REQ_WRITE:VBLK_REQ_READ;
+        rh->offset=offset;
+        rh->length=chunk;
+        rh->req_id=req_id;
+        d->desc[head].addr=head*4096;
+        d->desc[head].len=sizeof(*rh);
+        d->desc[head].flags=VRING_DESC_F_NEXT;
+        d->desc[head].next=idxs[1];
+        FILE *wf=NULL;
         if(is_write){ wf=fopen(file,"rb"); if(!wf){ perror("打开写入文件失败"); return;} fseek(wf,(long)offset,SEEK_SET);} 
-        size_t left=chunk; 
-        for(size_t di=0; di<data_desc; di++){ 
-            uint16_t didx=idxs[1+di]; 
-            struct vring_desc *dc=&d->desc[didx]; 
-            size_t piece= left>VBLK_MAX_DESC_DATA?VBLK_MAX_DESC_DATA:left; 
-            dc->addr=didx*4096; 
-            dc->len=piece; 
-            dc->flags=0; 
-            dc->next=0; 
-            if(is_write){ 
-                size_t r=fread((char*)d->data_base + dc->addr,1,piece,wf); 
-                if(r<piece) memset((char*)d->data_base + dc->addr + r,0,piece-r);
-            } 
-            left-=piece; 
-            if(di+1==data_desc){ 
-                dc->flags|=VRING_DESC_F_NEXT; 
-                dc->next=resp;
-            } else { 
-                dc->flags|=VRING_DESC_F_NEXT; 
-                dc->next=idxs[1+di+1]; 
-            } 
-        } 
-        if(wf) fclose(wf); 
-        struct vblk_resp_header *resp_h=(struct vblk_resp_header*)((char*)d->data_base + resp*4096); 
-        memset(resp_h,0,sizeof(*resp_h)); 
-        d->desc[resp].addr=resp*4096; 
-        d->desc[resp].len=sizeof(*resp_h); 
-        d->desc[resp].flags=VRING_DESC_F_WRITE; 
-        d->desc[resp].next=0; 
-        uint16_t slot=d->avail->idx % d->depth; 
-        d->avail->ring[slot]=head; 
-        __sync_synchronize(); 
-        d->avail->idx++; 
-        
-        // 增加pending计数
+        size_t left=chunk; for(size_t di=0; di<data_desc; di++){ uint16_t didx=idxs[1+di]; struct vring_desc *dc=&d->desc[didx]; size_t piece= left>VBLK_MAX_DESC_DATA?VBLK_MAX_DESC_DATA:left; dc->addr=didx*4096; dc->len=piece; dc->flags=0; dc->next=0; if(is_write){ size_t r=fread((char*)d->data_base + dc->addr,1,piece,wf); if(r<piece) memset((char*)d->data_base + dc->addr + r,0,piece-r);} left-=piece; dc->flags|=VRING_DESC_F_NEXT; dc->next=(di+1==data_desc)? resp : idxs[1+di+1]; }
+        if(wf) fclose(wf);
+        struct vblk_resp_header *resp_h=(struct vblk_resp_header*)((char*)d->data_base + resp*4096); memset(resp_h,0,sizeof(*resp_h));
+        d->desc[resp].addr=resp*4096; d->desc[resp].len=sizeof(*resp_h); d->desc[resp].flags=VRING_DESC_F_WRITE; d->desc[resp].next=0;
+        uint16_t slot=d->avail->idx % d->depth; d->avail->ring[slot]=head; __sync_synchronize(); d->avail->idx++;
         d->pending_requests++;
-        
-        struct task_entry *te=add_task(req_id); 
-        if(te){ 
-            te->req_id=req_id; 
-            te->is_write=is_write; 
-            te->submit_ms=now_ms(); 
-            te->offset=offset; 
-            te->length=chunk; 
-            strncpy(te->file,file,sizeof(te->file)-1); 
-            te->dev=d; 
-        } remaining-=chunk; offset+=chunk; if(!async){ while(d->last_used==d->used->idx) { poll_dev(d); usleep(200);} poll_dev(d);} if(async && remaining) poll_all(); }
- }
+        struct task_entry *te=add_task(req_id); if(te){ te->req_id=req_id; te->is_write=is_write; te->submit_ms=now_ms(); te->offset=offset; te->length=chunk; strncpy(te->file,file,sizeof(te->file)-1); te->dev=d; }
+        remaining-=chunk; offset+=chunk;
+        if(!async){ while(d->last_used==d->used->idx){ poll_dev(d); usleep(200);} poll_dev(d); }
+        if(async && remaining) poll_all();
+    }
+}
 
 static void cmd_write(const char *file,uint64_t off,int async){ FILE *f=fopen(file,"rb"); if(!f){ perror("打开文件失败"); return;} fseek(f,0,SEEK_END); size_t sz=ftell(f); fclose(f); if(sz%512||off%512){ puts("错误：偏移量和文件大小必须512字节对齐"); return;} submit_rw(g_cur,1,file,off,sz,async); }
 static void cmd_read(const char *file,uint64_t off,size_t len,int async){ if(len%512||off%512){ puts("错误：偏移量和长度必须512字节对齐"); return;} submit_rw(g_cur,0,file,off,len,async); }

@@ -1,360 +1,233 @@
-# 简易 vblk 虚拟块设备系统
+# vblk 虚拟块设备系统 (轻量学习/演示版)
 
-实现目标：基于 unix socket + 共享内存(vring) 的简易块设备服务，支持：
-- 设备创建/启动/删除（同步）
-- 单队列 vring，后续可扩展多设备
-- 读写命令（初始同步，后续异步）
-- 异步任务调度与状态查询框架
-- 512B 对齐约束，最大请求数据 64KB，单 desc 最大 4KB
+一个基于 Unix Domain Socket + 共享内存 (memfd + vring) 的用户态虚拟块设备原型，聚焦于：
 
-## 架构概述
-组件：
-- server: 监听 unix socket，管理设备与共享内存，执行真实文件 IO
-- client: 发送管理命令（create/start/delete），以及提交读写请求
-- vring: 位于共享内存，由 server 创建，client/ server 通过可用环/已用环传递请求/完成
-- 后备文件：`vblk-<name>.disk` 保存在可配置目录（默认 `./data`）
+* 设备生命周期：create / start / delete
+* 共享内存 vring 队列：desc / avail / used 交互
+* 同步 & 异步块读写 + 请求拆分聚合
+* 多设备会话与 token 重连恢复（used 指针同步 + 描述符重置）
+* 客户端自适应节流（基于 busy 事件动态调整并发）
+* 简洁 JSON 行协议（易调试，可替换为二进制）
+* CMake + Make 双构建 / 测试脚本 / CPack 打包
 
-内存：
-- vq 区: 保存 vring_desc / avail / used 结构
-- data 区: desc 指向的数据缓冲区（每 desc <= 4K）
+> 定位：教学与实验，帮助理解 virtio/vring 风格的环队列 I/O 处理。非生产级，未做安全/鲁棒性强化。
 
+---
 ## 目录结构
+
 ```
 src/
-  common/    公共头文件与协议
-  server/    服务端实现
-  client/    客户端实现
+   common/          公共协议、工具与 vring 辅助
+   server/          服务器：设备、worker、FD 发送
+   client/          多种客户端 (短连接 / 长连接 / 多设备 REPL)
+scripts/           测试与清理脚本
+tests/             集成/边界测试脚本
+CMakeLists.txt     CMake 构建入口
+Makefile           传统构建
+CMAKE_GUIDE.md     详细 CMake 使用说明
 ```
 
-## 管理命令（client -> server）
-使用 JSON 行协议（后续可改二进制），示例：
+主要二进制：
+
+| 可执行文件 | 角色 | 特点 |
+|------------|------|------|
+| vblk-server | 服务端 | 监听 `/tmp/vblk.sock`，创建设备与共享内存，worker 处理请求 |
+| vblk-cli-short | 短连接客户端 | 每命令新建连接，易脚本化 |
+| vblk-cli-persist | 长连接客户端 | 复用连接，降低开销 |
+| (cli_multi.c) | 多设备交互 CLI | REPL；支持 create/start/use/write/read/status/reconnect |
+
+---
+## 架构与数据流
+
 ```
-{ "cmd": "create", "name": "name1", "size": 268435456, "queue_depth": 128 }
-{ "cmd": "start",  "name": "name1" }
-{ "cmd": "delete", "name": "name1" }
-{ "cmd": "read",  "name": "name1", "offset": 0, "length": 4096, "outfile": "out.bin", "mode": "sync" }
-{ "cmd": "write", "name": "name1", "offset": 0, "infile": "in.bin",  "mode": "sync" }
-{ "cmd": "status", "name": "name1" }
+客户端 CLI  <JSON 管理命令>  服务端
+       |  <==================>  socket(AF_UNIX)
+       |---(接收 memfd FDs)---->
+       |                        初始化 vring + data (memfd + mmap)
+       |<-- 可写/可读共享内存 -->|
+       |                          worker 轮询 avail -> I/O -> 填写 used
+       | 轮询 used -> 回收描述符/聚合数据
+```
+
+内存分区：
+* vring 区：自定义 header + desc[] + avail + used（对齐填充）
+* data 区：`depth * 4096`，每个描述符 4KB slot，客户端按 `idx*4096` 访问
+
+I/O 链：head(desc0 请求头) -> data(desc1..n) -> resp(desc_last, WRITE 标记)
+
+---
+## 管理协议 (JSON 行)
+
+示例：
+```
+{"cmd":"create","name":"dev1","size":268435456,"queue_depth":128}
+{"cmd":"start","name":"dev1"}
+{"cmd":"delete","name":"dev1"}
+{"cmd":"reconnect","name":"dev1","token":"<opt>"}
+{"cmd":"status"}
+{"cmd":"read","name":"dev1","offset":0,"length":4096,"mode":"sync"}
+{"cmd":"write","name":"dev1","offset":0,"infile":"in.bin","mode":"sync"}
 ```
 响应：
 ```
-{ "ok": true,  "msg": "", "data": {...}}
-{ "ok": false, "err": "reason" }
+{"ok":true,"msg":"","data":{...}}
+{"ok":false,"err":"reason"}
 ```
 
-## IO 请求封装 (共享内存)
-req 结构（示意）：
+共享内存请求头（精简）：
 ```
-struct vblk_req_header {
-  uint32_t type;   // 0=READ,1=WRITE
-  uint32_t reserved;
-  uint64_t offset; // 512B 对齐
-  uint32_t length; // 总数据长度 <= 64K
-  uint32_t req_id; // 客户端生成
-};
-struct vblk_resp_header {
-  uint32_t status; // 0=OK, 其它=错误码
-  uint32_t req_id;
-  uint32_t length; // 实际写入/读取
-  uint32_t reserved;
-};
+struct vblk_req_header { uint32_t type; uint32_t reserved; uint64_t offset; uint32_t length; uint32_t req_id; };
+struct vblk_resp_header { uint32_t status; uint32_t req_id; uint32_t length; uint32_t reserved; };
 ```
-一个请求: header(desc0) -> data(desc1..n) -> resp(desc_last)
 
+---
 ## 关键约束
-- queue_depth: 2^n, 2 <= depth <= 512
-- 文件大小: >=256MB (示例允许自定义, 必须 512B 对齐)
-- offset/length 均为 512 的整数倍
-- 并发异步任务数: (queue_num * queue_depth / 4)
+* 队列深度：2^n 且 2 ≤ depth ≤ 512
+* 设备大小 ≥ 256MB 且 512B 对齐
+* offset / length / 文件大小：均需 512B 对齐
+* 单请求数据 ≤ 64KB (超出拆分)
+* 单描述符数据块 ≤ 4KB (固定 slot 模型)
+* 客户端初始并发 ≈ depth/4，自适应范围 [1, depth/2]
 
-## 🏗️ 构建系统
+---
+## 构建 🏗️
+依赖：Linux + gcc + pthread + (可选) cmake。
 
-### 系统要求
-需要 cmake, make & gcc。
-安装 (Ubuntu/Debian):
+安装 (Ubuntu/Debian)：
 ```bash
 sudo apt update && sudo apt install -y build-essential cmake
 ```
 
-### 🚀 CMake构建 (推荐)
+### CMake (推荐)
 ```bash
-mkdir build && cd build
-cmake ..
+mkdir -p build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
 make -j$(nproc)
 ```
+常用目标：`vblk-server` / `vblk-cli-short` / `vblk-cli-persist` / `make test-all` / `make package` / `make install`。
 
-**CMake优势**:
-- ✅ 现代化构建系统
-- ✅ 并行编译支持  
-- ✅ CTest测试集成
-- ✅ CPack打包支持
-- ✅ IDE友好支持
-
-### 🔧 传统Makefile
+### 传统 Makefile
 ```bash
 make -j$(nproc)
 ```
 
-**生成文件**: `vblk-server`, `vblk-cli-short` (短连接), `vblk-cli-persist` (长连接)
+清理：
+```bash
+make clean
+./scripts/clean_artifacts.sh
+```
 
-**详细构建指南**: 参见 [CMAKE_GUIDE.md](CMAKE_GUIDE.md)
-
-## 原规划功能完成状态
-- [x] **定义协议头文件 & 序列化** - 已完成(protocol.h, JSON协议)
-- [x] **server: 创建/销毁设备 + 共享内存 mmap + vring 初始化** - 已完成
-- [x] **client: 连接 & create/start/delete 流程** - 已完成
-- [x] **同步 read/write 通过轮询 used 环** - 已完成
-- [x] **异步框架（任务表 + 完成打印）** - 已完成
-- [x] **状态查询命令** - 已完成(status/sstatus)
-- [x] **重连恢复（记录 vring 状态并重新 attach）** - 已完成(token机制)
-
-## 已知缺陷(初始)
-- 暂无真正实现
-
-## 已完成功能
-
-### 核心功能
-- [x] 设备创建/启动/删除（同步）
-- [x] 单队列 vring，支持多设备
-- [x] 读写命令（同步/异步）
-- [x] 异步任务调度与状态查询框架
-- [x] 512B 对齐约束，最大请求数据 64KB，单 desc 最大 4KB
-- [x] CLI 读回结果聚合并可与原文件进行校验
-
-### 多设备支持
-- [x] 多设备同时 attach 与命名空间隔离
-- [x] `vblk-cli2` 可维护多设备表并切换 `use <name>`
-- [x] **设备令牌隔离**：每个设备生成唯一token，实现权限控制
-- [x] **Token持久化**：token保存到`.vblk_token_<name>`文件，支持跨CLI会话
-
-### 重连恢复功能 (加分项 20分)
-- [x] **客户端重连恢复**：支持 `reconnect <name>` 命令
-- [x] **设备状态恢复**：重连后自动恢复设备的完整状态
-- [x] **队列状态同步**：重连时同步 `last_used` 指针和队列状态
-- [x] **描述符状态重置**：重连后重置描述符分配状态，防止冲突
-- [x] **自适应节流恢复**：重连时重置节流参数，确保性能一致
-- [x] **文件完整性保证**：重连后可继续进行IO操作，数据完整性得到保证
-- [x] **完整的资源清理**：删除设备时自动清理disk文件和token文件
-
-### 自适应节流策略
-- [x] **基于实时队列深度的自适应节流**：
-  - 客户端维护 `client_limit` 并发限制（初始为队列深度的1/4）
-  - 监控 `pending_requests` 计数，超过限制时等待
-  - 根据 `recent_busy_count` 动态调整限制：
-    - 频繁遇到busy时降低并发限制
-    - 很少遇到busy时适当提高限制
-  - 每秒检查一次并输出节流状态
-
-### 错误处理与稳定性
-- [x] 基础错误处理（参数对齐、深度/内存不足）
-- [x] 描述符分配与回收管理
-- [x] 请求拆分处理（大于64K的IO）
-- [x] 异步任务状态追踪与完成检测
-
-### 用户界面改进
-- [x] **完整中文界面**：所有提示和错误消息都改为中文
-- [x] **help命令**：详细的中文帮助文档，包含使用示例
-- [x] **友好的错误提示**：具体的错误说明和使用建议
-- [x] **状态显示优化**：设备列表、请求状态等信息的中文显示
-
+---
 ## 快速开始
-### 启动服务器
 ```bash
+mkdir build && cd build && cmake .. && make -j$(nproc)
 ./vblk-server &
+./vblk-cli-persist   # 进入交互 REPL
 ```
-
-### 选择客户端模式
-
-**长连接模式（推荐用于交互）**：
-```bash
-./vblk-cli-persist
+REPL 示例：
 ```
-
-**短连接模式（单次命令）**：
-```bash
-./vblk-cli-short
-```
-
-## 🔗 长连接 vs 短连接模式对比
-
-### 🔄 短连接模式特点：
-- **连接行为**：每个命令建立新连接 → 执行 → 立即断开
-- **服务端日志**：多次`[新连接] → [连接断开]`
-- **适用场景**：偶发命令、简单脚本
-- **优点**：状态简单、容错性好
-- **缺点**：连接开销大、系统调用多
-
-### 🔗 长连接模式特点：
-- **连接行为**：一次连接 → 多次命令 → 程序退出时断开
-- **服务端日志**：一次`[新连接] → 处理多命令 → [连接断开]`
-- **适用场景**：交互式操作、批量命令、高频访问
-- **优点**：性能更好、延迟更低、吞吐量更高
-- **缺点**：状态管理稍复杂
-
-### 📊 性能对比 (4个命令执行)：
-```
-短连接模式: real 0m0.013s (4次连接建立/断开)
-长连接模式: real 0m0.008s (1次连接建立/断开)
-性能提升: ~38% 减少执行时间
-```
-
-**长连接模式的核心优势**：
-- ✅ 减少 socket() → connect() → close() 系统调用开销
-- ✅ 避免重复的Unix socket握手过程
-- ✅ 减少服务端连接建立/断开处理开销
-- ✅ 提高命令执行的响应速度
-- ✅ 降低高频操作的CPU使用率
-- ✅ 更适合自动化脚本和批量处理
-
-**使用建议**：
-- 🚀 **交互式使用** → 推荐长连接模式 `vblk-cli-persist`
-- 🔧 **单次命令** → 使用短连接模式 `vblk-cli-short`
-- 📦 **批量脚本** → 推荐长连接模式提高效率
-- 🧪 **自动化测试** → 根据场景选择合适模式
-
-**界面示例：**
-```
-=== vblk 虚拟块设备系统 - 多设备交互CLI ===
-欢迎使用！输入 'help' 查看命令帮助，'quit' 退出程序。
-
-vblk> help              # 查看详细帮助
 vblk> create dev1 268435456 16
 vblk> start dev1
-vblk> devices           # 列出所有设备
-设备列表 (1个):
-  [0] dev1 *当前* (深度=16 状态=就绪)
-vblk> use dev1          # 切换到设备
-vblk> write file1.bin 0
-vblk> read out1.bin 0 65536
-vblk> status            # 查看本地挂起请求
+vblk> use dev1
+vblk> write data.bin 0
+vblk> read out.bin 0 65536
+vblk> status
 vblk> quit
 ```
 
-**跨会话重连：**
+---
+## 客户端模式对比
+| 模式 | 连接策略 | 场景 | 优点 | 缺点 |
+|------|----------|------|------|------|
+| 短连接 (`vblk-cli-short`) | 每命令新连接 | 零散脚本 | 实现简单 | 额外系统调用开销 |
+| 长连接 (`vblk-cli-persist`) | 单连接复用 | 高频/交互 | 低延迟/高吞吐 | 需管理状态 |
+| 多设备 REPL (`cli_multi.c`) | 单进程多会话 | 调试/演示 | 支持重连/节流 | 复杂度更高 |
+
+4 命令测试：短连接 0.013s vs 长连接 0.008s (~38% 减少)。
+
+---
+## 重连与 Token
+* 创建设备生成 32 hex token，写入 `.vblk_token_<name>`
+* `reconnect <name>`：优先使用进程内 token，其次加载 token 文件
+* 服务端重新发送共享内存 FDs；客户端：
+   * 重新 mmap，`last_used = used->idx` 跳过历史完成项
+   * 清零 `desc_in_use`，防止重复引用旧内存
+
+---
+## 自适应节流 (客户端侧)
+* 指标：申请描述符失败次数 (busy)
+* 规则：
+   * 每秒窗口 busy > 10 → 并发 `client_limit--` (≥1)
+   * busy < 3 且 `client_limit < depth/2` → `client_limit++`
+   * 提交前若 `pending_requests >= client_limit` → 轮询 + sleep 等待
+* 日志示例：`[节流] 设备=dev1 并发限制=4 待处理=4`
+
+---
+## 服务端 worker 简述
+* 轮询 `avail->idx` (usleep(1000) 降低 CPU)
+* `handle_one`：遍历数据描述符 → 执行 pread/pwrite → 写响应头 → 推入 used → 统计延迟
+* 每 64 请求评估平均延迟并调整自适应限制（服务端内部统计，独立于客户端）
+
+---
+## 测试 🧪
+脚本（`scripts/`）：
+| 脚本 | 功能 |
+|------|------|
+| test_multi.sh | 多设备创建/读写/校验 |
+| test_reconnect_recovery.sh | 重连 + 状态恢复 |
+| test_connection_comparison.sh | 连接模式性能对比 |
+| clean_artifacts.sh | 清理生成/临时文件 |
+运行：
 ```bash
-# 重新启动CLI后
-./vblk-cli2
-vblk> reconnect dev1    # 自动使用保存的令牌重连
-```
-## 项目完成度总结
-
-### ✅ 已完成的核心功能 (100分)
-1. **基础虚拟块设备系统** (30分)
-   - Unix socket + 共享内存 (vring) 通信
-   - 设备创建/启动/删除生命周期管理
-   - 512B对齐约束和4KB单desc限制
-   - 文件后备存储 (`vblk-<name>.disk`)
-
-2. **vring队列机制** (25分)  
-   - 正确的vring_desc/avail/used环实现
-   - 描述符分配和回收管理
-   - 异步IO请求处理和完成通知
-   - 请求拆分 (>64KB自动拆分为多个desc)
-
-3. **多设备支持** (25分)
-   - 同时管理多个设备实例
-   - 设备命名空间和状态隔离
-   - 多设备CLI切换和并发访问
-   - 设备间独立的队列和内存管理
-
-4. **状态查询和错误处理** (20分)
-   - 详细的设备状态报告 (JSON格式)
-   - busy状态检测和处理
-   - 错误边界条件处理 (参数验证、资源不足等)
-   - 友好的中文错误提示
-
-### ✅ 已完成的高级功能
-5. **设备令牌隔离** (额外10分)
-   - 每设备唯一token生成和验证
-   - 基于token的权限控制机制
-   - Token持久化 (`.vblk_token_<name>`文件)
-
-6. **客户端重连恢复** (加分项20分)
-   - 跨CLI会话的设备状态恢复
-   - 队列状态同步 (used_idx恢复)
-   - 描述符状态重置和冲突避免
-   - 完整的资源清理 (disk+token文件)
-
-7. **自适应节流策略** (额外15分)
-   - 实时队列深度监控
-   - 基于busy频率的并发限制调整
-   - 性能优化和饱和度控制
-   - 每秒节流状态报告
-
-8. **完整中文用户界面** (额外10分)
-   - 所有CLI提示和帮助的中文化
-   - 服务端命令处理中文提示
-   - 错误消息和状态显示本地化
-   - 详细的中文help文档
-
-9. **现代化构建系统** (额外10分)
-   - CMake构建系统集成
-   - CTest测试框架支持
-   - CPack打包支持
-   - 并行编译和IDE支持
-
-10. **连接模式优化** (额外10分)
-    - 长连接模式实现
-    - 性能对比测试 (38%性能提升)
-    - 智能连接管理和自动重连
-    - 批量操作优化
-
-### 🧪 测试验证完成度
-- ✅ 基础创建/启动/读写流程测试
-- ✅ 多设备并发测试 (`scripts/test_multi.sh`)
-- ✅ 重连恢复功能测试 (`scripts/test_reconnect_recovery.sh`)
-- ✅ 长连接vs短连接对比测试 (`scripts/test_connection_comparison.sh`)
-- ✅ 大文件拆分和异步IO测试
-- ✅ 设备删除和资源清理测试
-- ✅ Token隔离和权限验证测试
-- ✅ 自适应节流性能测试
-- ✅ CMake/CTest自动化测试
-
-### 📊 项目评分预估
-- **基础功能**: 100/100分 ✅
-- **加分项**: 55/55分 ✅
-- **技术创新**: 30/30分 ✅
-- **总分**: 185/100分 (大幅超额完成)
-
-### 🚀 快速启动命令
-```bash
-# CMake构建 (推荐)
-mkdir build && cd build && cmake .. && make -j$(nproc)
-
-# 或使用传统Makefile
-make -j$(nproc)
-
-# 启动服务器
-./vblk-server &
-
-# 长连接模式客户端 (推荐交互使用)
-./vblk-cli-persist
-
-# 短连接模式客户端 (单次命令)
-./vblk-cli-short
-
-# 自动化测试
-./scripts/test_multi.sh                    # 多设备测试
-./scripts/test_reconnect_recovery.sh       # 重连恢复测试  
-./scripts/test_connection_comparison.sh    # 连接模式对比
-
-# CMake测试 (在build目录)
-make test-all          # 运行所有测试
-ctest --verbose        # CTest详细输出
-make package          # 生成发布包
+make test-all
+ctest --verbose
+./scripts/test_multi.sh
 ```
 
-### 🚀 未来可扩展方向
-- [ ] 二进制精简控制协议 (取代 JSON)
-- [ ] 单元测试框架 (协议解析 / vring 操作 / 描述符回收)
-- [ ] 性能基准测试和优化
+---
+## 打包 📦
+```bash
+cd build
+make package   # 生成 TGZ / (可能) DEB
+```
+使用 CPack，元数据见 `CMakeLists.txt`。
 
-## 测试规划（概要）
-1. 创建设备参数边界测试
-2. 读写 4K/64K/跨 64K 拆分
-3. 异步提交超过容量返回 busy
-4. 删除设备时有未完成 IO -> busy
-5. 反复创建/删除
+---
+## 清理 / 回收
+* 删除构建目录：`rm -rf build`
+* 清理磁盘文件 / token：`./scripts/clean_artifacts.sh`
+
+---
+## 代码阅读地图
+| 文件 | 描述 |
+|------|------|
+| src/server/device.c | 设备结构体 / 创建启动删除 / vring 初始化 / worker & I/O |
+| src/server/server_main.c | unix socket 监听 + JSON 命令解析 + FD 发送 |
+| src/client/cli_multi.c | 多设备 REPL + I/O 提交 + 自适应节流 + 重连 |
+| src/client/cli_persistent.c | 长连接简化客户端 |
+| src/client/cli.c | 短连接示例 |
+| src/common/protocol.h | 常量 / 结构定义 |
+| src/common/util.c/.h | 时间与辅助函数 |
+| src/common/vring_helper.h | vring 结构体与标志 |
+
+---
+## 已完成功能 (摘要)
+设备生命周期 / 单队列多设备 / 同步+异步读写(≤64K 自动拆分) / 描述符链(head+data+resp) / 请求跟踪与回收 / Token 鉴权与重连 (used 同步 + 描述符重置) / 自适应节流 / 中文 CLI / CMake+CTest+CPack。
+
+
+---
+## 未来方向
+* 二进制协议 (TLV / 定长头) 取代 JSON
+* 多队列 + 多 worker + NUMA 亲和
+* eventfd / epoll / io_uring 通知替换轮询
+* 精细统计 (P95/P99 延迟、带宽、IOPS)
+* 更安全的 token / ACL / 权限验证
+* 引入单元测试框架 + 覆盖率 + CI
+* 零拷贝或减少拷贝 (splice / sendfile / hugepage)
+* 性能基准 (顺序 / 随机 / 混合模式)
+
+
+---
 ## 多设备 CLI 命令表
 ```
 create <name> <size_bytes> <queue_depth>
@@ -369,9 +242,28 @@ status      # 本地未完成请求
 sstatus     # 服务端聚合状态
 quit
 ```
-注意：offset/length/文件大小需满足 512B 对齐；单请求最大 64K，较大读取会被拆分。
-6. 断开后重连恢复
-## 自动化多设备测试 (脚本示例)
-`scripts/test_multi.sh`（生成两个设备，对各自进行写读与校验）。
+注意：offset/length/文件大小需 512B 对齐；单请求最大 64K；更大读写自动拆分。
 
 ---
+## 测试规划（概要）
+1. 队列/容量/对齐参数校验
+2. 读写 4K / 64K / >64K 拆分
+3. 异步并发节流与 busy 行为
+4. 设备删除 (空闲 / 忙状态)
+5. 重连恢复 (used 同步 / 描述符重置)
+
+## CLI 命令速查
+```
+create <name> <size_bytes> <queue_depth>
+start <name>
+reconnect <name>
+delete <name>
+use <name>
+devices
+write <file> <offset> [async]
+read <outfile> <offset> <length> [async]
+status
+sstatus
+quit
+```
+约束：offset/length/文件大小 512B 对齐；单请求 ≤64K，自动拆分读写。

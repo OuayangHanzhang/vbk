@@ -1,3 +1,23 @@
+/*
+ * vblk 长连接 CLI
+ * --------------------------------------------------
+ * 职责:
+ *  1. 通过单一长连接 Unix 域套接字 (/tmp/vblk.sock) 发送管理命令 (create/start/reconnect/delete/status)
+ *  2. 为每个设备维护会话 (session_dev) : 映射 vring 与 data 共享内存, 跟踪队列使用, 保存重连 token
+ *  3. 组装 & 提交块设备读写请求 (支持分片 + 同步/异步) -> avail -> 服务端处理 -> used -> poll_dev 回收
+ *  4. 自适应节流: 通过 pending_requests 与 client_limit 控制本地并发, 避免 desc 紧缺导致忙等
+ *  5. 重连: 依赖 token 恢复共享内存映射, 同步 used 进度防止重复消费
+ *  6. 任务跟踪: tasks[] 保存尚未完成请求, 完成打印耗时信息
+ *
+ * 关键数据链路:
+ *   submit_rw (构造 head+data*+resp 描述符链) -> 更新 avail -> 服务端放入 used -> poll_dev 消费 & 释放描述符
+ *
+ * 注意:
+ *   - 偏移/长度/文件大小需 512B 对齐
+ *   - 单请求数据 <= VBLK_MAX_REQ_DATA (内部再按 VBLK_MAX_DESC_DATA 分片)
+ *   - 描述符消耗: head + ceil(chunk / MAX_DESC_DATA) + resp
+ *   - last_used 仅在客户端跟踪已消费的 used->idx 进度
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,31 +34,47 @@
 
 #define SOCK_PATH "/tmp/vblk.sock"
 
-// 设备会话结构（复用短连接模式的结构）
+/*
+ * session_dev: 客户端维护的单设备上下文
+ *  name             设备名
+ *  fd_vq/fd_data    服务器传回的共享内存 FD (vring 区 + data 区)
+ *  vq_base/data_base 对应 mmap 基址
+ *  vq_size/data_size 映射大小
+ *  depth            队列深度 (= 描述符数量)
+ *  ready            是否已 start (可提交 IO)
+ *  hdr/desc/avail/used 指向共享 vring 结构
+ *  last_used        已消费的 used->idx 进度 (客户端本地游标)
+ *  desc_in_use      本地位图: 1=已占用描述符 (不与服务端共享)
+ *  alloc_cursor     环形分配游标, 减少遍历成本
+ *  req_id_base      递增请求 ID (此文件也用全局 g_global_req_id)
+ *  token            重连 token (同时保存到 .vblk_token_<name>)
+ *  client_limit     当前允许的最大未完成请求 (自适应调整)
+ *  pending_requests 当前未完成请求计数
+ *  last_check_ms    上一轮节流评估时间
+ *  recent_busy_count 最近窗口内 desc 紧缺(分配失败)次数
+ */
 struct session_dev {
     char name[64]; int fd_vq; int fd_data; void *vq_base; void *data_base; size_t vq_size; size_t data_size; unsigned depth; int ready; struct vblk_vring_header *hdr; struct vring_desc *desc; struct vring_avail *avail; struct vring_used *used; uint16_t last_used; uint8_t *desc_in_use; uint16_t alloc_cursor; uint32_t req_id_base; char token[64]; 
-    // 客户端自适应节流
-    uint32_t client_limit;  // 客户端并发限制
-    uint32_t pending_requests;  // 未完成请求数
-    uint64_t last_check_ms;     // 上次检查时间
-    uint32_t recent_busy_count; // 最近遇到busy的次数
+    uint32_t client_limit; uint32_t pending_requests; uint64_t last_check_ms; uint32_t recent_busy_count; 
 };
 
-// 任务追踪结构
+/* 任务追踪: 用于完成日志与异步状态查询 */
 struct task_entry { uint32_t req_id; int is_write; uint64_t submit_ms; uint64_t offset; uint32_t length; char file[128]; uint16_t head_desc; uint16_t resp_desc; int done; struct session_dev *dev; };
 
-// 全局状态
+/* 全局设备列表 & 当前活动设备 (use 命令切换) */
 static struct session_dev g_devs[16]; 
 static int g_dev_count = 0; 
 static struct session_dev *g_cur = NULL;
 static struct task_entry tasks[1024]; 
 static int task_count = 0;
 
-// 全局长连接socket
+/* 长连接套接字 (所有管理命令复用) */
 static int g_persistent_sock = -1;
 static int g_connected = 0;
 
-// 简单排空未完成请求
+/*
+ * drain_all: 在重连或退出前等待未完成请求 (最多 max_ms 毫秒)
+ */
 static void poll_all(); // 前向声明
 static void drain_all(int max_ms){
     uint64_t start = now_ms();
@@ -51,7 +87,7 @@ static void drain_all(int max_ms){
     }
 }
 
-// 长连接管理
+/* 连接管理: 保持单一持久连接, 若断开按需重建 */
 static int connect_persistent() {
     if (g_persistent_sock >= 0 && g_connected) {
         return g_persistent_sock;  // 复用现有连接
@@ -95,7 +131,7 @@ static void disconnect_persistent() {
     printf("[长连接] 已断开连接\n");
 }
 
-// 发送命令并接收响应（在长连接上）
+/* send_command: 发送纯 JSON 命令并读取响应文本 (不接收 FD) */
 static int send_command(const char *cmd, char *response, size_t resp_size) {
     int sock = connect_persistent();
     if (sock < 0) return -1;
@@ -123,7 +159,7 @@ static int send_command(const char *cmd, char *response, size_t resp_size) {
     return 0;
 }
 
-// 接收文件描述符和JSON响应（长连接版本）
+/* recv_fds_json_persistent: 通过 recvmsg 接收 JSON + 若干 FD (SCM_RIGHTS) */
 static int recv_fds_json_persistent(int *fds, int maxfds, char *json, size_t jsonsz) {
     int sock = connect_persistent();
     if (sock < 0) return -1;
@@ -167,7 +203,7 @@ static int recv_fds_json_persistent(int *fds, int maxfds, char *json, size_t jso
     return nf;
 }
 
-// 设备管理辅助函数
+/* 设备管理辅助函数 */
 static struct session_dev* find_dev(const char *name) {
     for (int i = 0; i < g_dev_count; i++) 
         if (strcmp(g_devs[i].name, name) == 0) 
@@ -201,6 +237,10 @@ static void remove_dev_name(const char *name) {
         }
 }
 
+/*
+ * map_sections:
+ *   使用 header 中偏移建立 desc/avail/used 指针, 重置本地位图与节流参数
+ */
 static void map_sections(struct session_dev *d) {
     if (!d->vq_base) return;
     d->hdr = (struct vblk_vring_header*)d->vq_base;
@@ -223,7 +263,7 @@ static void map_sections(struct session_dev *d) {
     d->recent_busy_count = 0;
 }
 
-// 任务管理
+/* 任务管理 */
 static struct task_entry* add_task(uint32_t req_id) {
     if (task_count >= 1024) return NULL;
     tasks[task_count].req_id = req_id;
@@ -240,7 +280,11 @@ static void complete_task(uint32_t req_id) {
     }
 }
 
-// 轮询设备状态
+/*
+ * poll_dev:
+ *   遍历 used ring 中未消费的元素 -> 匹配任务 -> (READ) 写出文件 -> 释放描述符链
+ *   计算并打印耗时信息
+ */
 static void poll_dev(struct session_dev *d) {
     if (!d || !d->ready) return;
     while (d->last_used != d->used->idx) {
@@ -339,7 +383,7 @@ static void poll_all() {
     }
 }
 
-// 命令处理函数（使用长连接）
+/* 命令处理 (长连接) */
 static void cmd_create(const char *name, size_t size, unsigned depth) {
     int sock = connect_persistent();
     if (sock < 0) return;
@@ -419,6 +463,10 @@ static void cmd_start(const char *name) {
     }
 }
 
+/*
+ * cmd_reconnect:
+ *   通过 token 重新获取共享内存 FD 并建立映射, 同步 last_used 防止重复消费
+ */
 static void cmd_reconnect(const char *name) {
     // 重连前尽量排空已有请求，避免丢失完成日志
     drain_all(500);
@@ -544,7 +592,8 @@ static void cmd_devices() {
     }
 }
 
-// IO操作实现
+/* ================= I/O 提交实现 ================= */
+/* alloc_desc: 简单环形扫描分配 1 个可用描述符, 失败返回 UINT16_MAX */
 static uint16_t alloc_desc(struct session_dev *d) {
     for (unsigned tries = 0; tries < d->depth; tries++) {
         uint16_t idx = d->alloc_cursor % d->depth;
@@ -559,6 +608,15 @@ static uint16_t alloc_desc(struct session_dev *d) {
 
 static uint32_t g_global_req_id = 1; // 全局递增请求ID
 
+/*
+ * submit_rw:
+ *   1. 将 length 按协议上限 / 描述符可用数拆分为多个 chunk
+ *   2. 为每个 chunk 构造: head(req_header) -> data_desc(s) -> resp(resp_header)
+ *   3. 写请求: 从文件按 processed 偏移读取填充 data desc
+ *   4. avail->ring[...] = head; 内存屏障后 idx++ 提交
+ *   5. 同步模式: 等待 used 推进; 异步模式: 立即返回, 轮询由主循环触发
+ *   6. 自适应节流: pending_requests 与 client_limit 控制并发
+ */
 static void submit_rw(struct session_dev *d, int is_write, const char *file, uint64_t offset, size_t length, int async) {
     if (!d || !d->ready) {
         printf("错误：当前无就绪设备\n");
@@ -715,6 +773,7 @@ static void submit_rw(struct session_dev *d, int is_write, const char *file, uin
     if (wf_total) fclose(wf_total);
 }
 
+/* 包装写操作: 校验对齐 -> submit_rw */
 static void cmd_write(const char *file, uint64_t off, int async) {
     if (!g_cur) {
         printf("错误：请先使用 'use' 命令选择设备\n");
@@ -738,6 +797,7 @@ static void cmd_write(const char *file, uint64_t off, int async) {
     submit_rw(g_cur, 1, file, off, sz, async);
 }
 
+/* 包装读操作: 校验对齐 -> submit_rw */
 static void cmd_read(const char *file, uint64_t off, size_t len, int async) {
     if (!g_cur) {
         printf("错误：请先使用 'use' 命令选择设备\n");
@@ -752,6 +812,7 @@ static void cmd_read(const char *file, uint64_t off, size_t len, int async) {
     submit_rw(g_cur, 0, file, off, len, async);
 }
 
+/* 列出本地尚未完成任务 */
 static void cmd_status() {
     poll_all();
     int pending = 0;
@@ -772,6 +833,7 @@ static void cmd_status() {
     }
 }
 
+/* 查询服务器全局状态 */
 static void cmd_sstatus() {
     char cmd[] = "{\"cmd\":\"status\"}\n";
     
@@ -784,6 +846,7 @@ static void cmd_sstatus() {
     printf("[服务端状态] %s", response);
 }
 
+/* 输出帮助信息 */
 static void cmd_help() {
     printf("\n=== vblk 虚拟块设备系统 - 长连接CLI帮助 ===\n\n");
     printf("设备管理命令:\n");

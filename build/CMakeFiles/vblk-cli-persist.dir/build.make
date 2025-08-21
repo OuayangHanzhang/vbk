@@ -53,10 +53,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/qzq/test
+CMAKE_SOURCE_DIR = /home/qzq/code/vbk
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/qzq/test/build
+CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/vblk-cli-persist.dir/depend.make
@@ -72,30 +72,30 @@ include CMakeFiles/vblk-cli-persist.dir/flags.make
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o: CMakeFiles/vblk-cli-persist.dir/flags.make
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o: ../src/client/cli_persistent.c
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o: CMakeFiles/vblk-cli-persist.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building C object CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o -MF CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o.d -o CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o -c /home/qzq/test/src/client/cli_persistent.c
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building C object CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o -MF CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o.d -o CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o -c /home/qzq/code/vbk/src/client/cli_persistent.c
 
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.i"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/test/src/client/cli_persistent.c > CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.i
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/code/vbk/src/client/cli_persistent.c > CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.i
 
 CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.s"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/test/src/client/cli_persistent.c -o CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.s
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/code/vbk/src/client/cli_persistent.c -o CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.s
 
 CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o: CMakeFiles/vblk-cli-persist.dir/flags.make
 CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o: ../src/common/util.c
 CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o: CMakeFiles/vblk-cli-persist.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o -MF CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o.d -o CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o -c /home/qzq/test/src/common/util.c
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o -MF CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o.d -o CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o -c /home/qzq/code/vbk/src/common/util.c
 
 CMakeFiles/vblk-cli-persist.dir/src/common/util.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/vblk-cli-persist.dir/src/common/util.c.i"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/test/src/common/util.c > CMakeFiles/vblk-cli-persist.dir/src/common/util.c.i
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/qzq/code/vbk/src/common/util.c > CMakeFiles/vblk-cli-persist.dir/src/common/util.c.i
 
 CMakeFiles/vblk-cli-persist.dir/src/common/util.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/vblk-cli-persist.dir/src/common/util.c.s"
-	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/test/src/common/util.c -o CMakeFiles/vblk-cli-persist.dir/src/common/util.c.s
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/qzq/code/vbk/src/common/util.c -o CMakeFiles/vblk-cli-persist.dir/src/common/util.c.s
 
 # Object files for target vblk-cli-persist
 vblk__cli__persist_OBJECTS = \
@@ -109,7 +109,7 @@ vblk-cli-persist: CMakeFiles/vblk-cli-persist.dir/src/client/cli_persistent.c.o
 vblk-cli-persist: CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o
 vblk-cli-persist: CMakeFiles/vblk-cli-persist.dir/build.make
 vblk-cli-persist: CMakeFiles/vblk-cli-persist.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/qzq/test/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Linking C executable vblk-cli-persist"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Linking C executable vblk-cli-persist"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/vblk-cli-persist.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
@@ -121,6 +121,6 @@ CMakeFiles/vblk-cli-persist.dir/clean:
 .PHONY : CMakeFiles/vblk-cli-persist.dir/clean
 
 CMakeFiles/vblk-cli-persist.dir/depend:
-	cd /home/qzq/test/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/test /home/qzq/test /home/qzq/test/build /home/qzq/test/build /home/qzq/test/build/CMakeFiles/vblk-cli-persist.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/qzq/code/vbk/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/qzq/code/vbk /home/qzq/code/vbk /home/qzq/code/vbk/build /home/qzq/code/vbk/build /home/qzq/code/vbk/build/CMakeFiles/vblk-cli-persist.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/vblk-cli-persist.dir/depend
 

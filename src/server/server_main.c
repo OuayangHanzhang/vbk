@@ -1,3 +1,10 @@
+/*
+ * server_main.c
+ * ---------------------------------
+ * 监听 Unix 域套接字 /tmp/vblk.sock，解析简单 JSON 管理命令：
+ *   create / start / delete / status / reconnect
+ * 直接在同一进程上下文中处理客户端请求 (单线程串行)。
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +24,7 @@
 
 #define SOCK_PATH "/tmp/vblk.sock"
 
+/* 创建并监听 Unix 域套接字 */
 static int setup_listener(){
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if(fd<0){ perror("socket"); exit(1);} 
@@ -31,6 +39,11 @@ static int setup_listener(){
 
 // 设备结构定义在 device.h 中
 
+/*
+ * handle_client:
+ *   读取一批命令 (使用极简 strstr+sscanf 解析，不健壮但足够 PoC)
+ *   根据命令调用 device 层操作，并返回 JSON 响应 (必要时附加共享内存 FDs)
+ */
 static void handle_client(int cfd){
     char buf[1024];
     while(1){
