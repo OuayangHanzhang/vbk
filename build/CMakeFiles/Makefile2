@@ -246,8 +246,8 @@ CMakeFiles/test-reconnect.dir/clean:
 
 # All Build rule for target.
 CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-cli-short.dir/all
-CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-server.dir/all
 CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-cli-persist.dir/all
+CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-server.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-connection.dir/build.make CMakeFiles/test-connection.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-connection.dir/build.make CMakeFiles/test-connection.dir/build
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=3 "Built target test-connection"
