@@ -1,6 +1,5 @@
 # Hashes of file build rules.
 5c9d938ec18b433cf28ea1f9ef20d04a CMakeFiles/clean-artifacts
 67802788aa0a13a29bec0cf313b69232 CMakeFiles/test-all
-c3a8d3a581bb3deba15a889dc8fd9d0b CMakeFiles/test-connection
-956c1cea8e0bdb6155126725045225e4 CMakeFiles/test-multi
-d3f02ea07fa9e060bae919d877cf1279 CMakeFiles/test-reconnect
+d3e33184d1cbd15f7f2c0e4d0a330b4a CMakeFiles/test-connection
+18c9d25d4497e4dee962f262fac01cd2 CMakeFiles/test-reconnect

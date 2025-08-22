@@ -103,10 +103,8 @@ set(CMAKE_MAKEFILE_PRODUCTS
 # Dependency information for all targets:
 set(CMAKE_DEPEND_INFO_FILES
   "CMakeFiles/vblk-server.dir/DependInfo.cmake"
-  "CMakeFiles/vblk-cli-short.dir/DependInfo.cmake"
   "CMakeFiles/vblk-cli-persist.dir/DependInfo.cmake"
   "CMakeFiles/clean-artifacts.dir/DependInfo.cmake"
-  "CMakeFiles/test-multi.dir/DependInfo.cmake"
   "CMakeFiles/test-reconnect.dir/DependInfo.cmake"
   "CMakeFiles/test-connection.dir/DependInfo.cmake"
   "CMakeFiles/test-all.dir/DependInfo.cmake"

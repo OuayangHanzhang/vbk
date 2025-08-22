@@ -1,14 +1,11 @@
 /home/qzq/code/vbk/build/CMakeFiles/vblk-server.dir
-/home/qzq/code/vbk/build/CMakeFiles/vblk-cli-short.dir
 /home/qzq/code/vbk/build/CMakeFiles/vblk-cli-persist.dir
 /home/qzq/code/vbk/build/CMakeFiles/clean-artifacts.dir
-/home/qzq/code/vbk/build/CMakeFiles/test-multi.dir
 /home/qzq/code/vbk/build/CMakeFiles/test-reconnect.dir
 /home/qzq/code/vbk/build/CMakeFiles/test-connection.dir
 /home/qzq/code/vbk/build/CMakeFiles/test-all.dir
 /home/qzq/code/vbk/build/CMakeFiles/package.dir
 /home/qzq/code/vbk/build/CMakeFiles/package_source.dir
-/home/qzq/code/vbk/build/CMakeFiles/test.dir
 /home/qzq/code/vbk/build/CMakeFiles/edit_cache.dir
 /home/qzq/code/vbk/build/CMakeFiles/rebuild_cache.dir
 /home/qzq/code/vbk/build/CMakeFiles/list_install_components.dir

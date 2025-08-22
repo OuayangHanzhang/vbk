@@ -67,9 +67,9 @@ include CMakeFiles/test-reconnect.dir/compiler_depend.make
 include CMakeFiles/test-reconnect.dir/progress.make
 
 CMakeFiles/test-reconnect: vblk-server
-CMakeFiles/test-reconnect: vblk-cli-short
+CMakeFiles/test-reconnect: vblk-cli-persist
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running reconnect recovery test"
-	cd /home/qzq/code/vbk && /home/qzq/code/vbk/scripts/test_reconnect_recovery.sh
+	cd /home/qzq/code/vbk && /home/qzq/code/vbk/tests/test_reconnect_recovery.sh
 
 test-reconnect: CMakeFiles/test-reconnect
 test-reconnect: CMakeFiles/test-reconnect.dir/build.make

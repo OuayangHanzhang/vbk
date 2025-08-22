@@ -11,7 +11,7 @@ ROOT=$(cd "$(dirname "$0")/.."; pwd)
 cd "$ROOT"
 if [ -x "$ROOT/build/vblk-server" ]; then BIN="$ROOT/build"; else BIN="$ROOT"; fi
 SERVER="$BIN/vblk-server"
-CLI_SHORT="$BIN/vblk-cli-short"
+CLI_PERSIST="$BIN/vblk-cli-persist"
 
 echo "[INFO] 启动服务器 ($SERVER)"
 "$SERVER" &
@@ -25,10 +25,10 @@ dd if=/dev/zero of=/tmp/test_reconnect_data.bin bs=512 count=2 2>/dev/null
 echo "1234567890abcdef" | dd of=/tmp/test_reconnect_data.bin bs=1 count=16 conv=notrunc 2>/dev/null
 
 echo "[INFO] 第一次连接：创建设备并写入数据"
-timeout 15 bash -c "echo -e 'create 恢复测试 268435456 16\\nstart 恢复测试\\nuse 恢复测试\\nwrite /tmp/test_reconnect_data.bin 0\\nstatus\\nquit' | $CLI_SHORT" || echo "第一次连接超时"
+timeout 15 bash -c "echo -e 'create 恢复测试 268435456 16\\nstart 恢复测试\\nuse 恢复测试\\nwrite /tmp/test_reconnect_data.bin 0\\nstatus\\nquit' | $CLI_PERSIST" || echo "第一次连接超时"
 
 echo "[INFO] 第二次连接：使用重连功能并读取数据"
-timeout 15 bash -c "echo -e 'reconnect 恢复测试\\nread /tmp/test_reconnect_output.bin 0 1024\\nstatus\\nquit' | $CLI_SHORT" || echo "第二次连接超时"
+timeout 15 bash -c "echo -e 'reconnect 恢复测试\\nread /tmp/test_reconnect_output.bin 0 1024\\nstatus\\nquit' | $CLI_PERSIST" || echo "第二次连接超时"
 
 echo "[INFO] 验证数据一致性"
 if cmp /tmp/test_reconnect_data.bin /tmp/test_reconnect_output.bin; then
@@ -38,7 +38,7 @@ else
 fi
 
 echo "[INFO] 清理测试"
-timeout 10 bash -c "echo -e 'delete 恢复测试\\nquit' | $CLI_SHORT" || echo "清理超时"
+timeout 10 bash -c "echo -e 'delete 恢复测试\\nquit' | $CLI_PERSIST" || echo "清理超时"
 
 # 清理进程
 kill $SERVER_PID 2>/dev/null || true

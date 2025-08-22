@@ -64,7 +64,6 @@ CMAKE_BINARY_DIR = /home/qzq/code/vbk/build
 
 # The main recursive "all" target.
 all: CMakeFiles/vblk-server.dir/all
-all: CMakeFiles/vblk-cli-short.dir/all
 all: CMakeFiles/vblk-cli-persist.dir/all
 .PHONY : all
 
@@ -74,10 +73,8 @@ preinstall:
 
 # The main recursive "clean" target.
 clean: CMakeFiles/vblk-server.dir/clean
-clean: CMakeFiles/vblk-cli-short.dir/clean
 clean: CMakeFiles/vblk-cli-persist.dir/clean
 clean: CMakeFiles/clean-artifacts.dir/clean
-clean: CMakeFiles/test-multi.dir/clean
 clean: CMakeFiles/test-reconnect.dir/clean
 clean: CMakeFiles/test-connection.dir/clean
 clean: CMakeFiles/test-all.dir/clean
@@ -90,7 +87,7 @@ clean: CMakeFiles/test-all.dir/clean
 CMakeFiles/vblk-server.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-server.dir/build.make CMakeFiles/vblk-server.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-server.dir/build.make CMakeFiles/vblk-server.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=12,13,14,15 "Built target vblk-server"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=8,9,10,11 "Built target vblk-server"
 .PHONY : CMakeFiles/vblk-server.dir/all
 
 # Build rule for subdir invocation for target.
@@ -110,39 +107,13 @@ CMakeFiles/vblk-server.dir/clean:
 .PHONY : CMakeFiles/vblk-server.dir/clean
 
 #=============================================================================
-# Target rules for target CMakeFiles/vblk-cli-short.dir
-
-# All Build rule for target.
-CMakeFiles/vblk-cli-short.dir/all:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/depend
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=9,10,11 "Built target vblk-cli-short"
-.PHONY : CMakeFiles/vblk-cli-short.dir/all
-
-# Build rule for subdir invocation for target.
-CMakeFiles/vblk-cli-short.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 3
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/vblk-cli-short.dir/all
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 0
-.PHONY : CMakeFiles/vblk-cli-short.dir/rule
-
-# Convenience name for target.
-vblk-cli-short: CMakeFiles/vblk-cli-short.dir/rule
-.PHONY : vblk-cli-short
-
-# clean rule for target.
-CMakeFiles/vblk-cli-short.dir/clean:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/clean
-.PHONY : CMakeFiles/vblk-cli-short.dir/clean
-
-#=============================================================================
 # Target rules for target CMakeFiles/vblk-cli-persist.dir
 
 # All Build rule for target.
 CMakeFiles/vblk-cli-persist.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-persist.dir/build.make CMakeFiles/vblk-cli-persist.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-persist.dir/build.make CMakeFiles/vblk-cli-persist.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=6,7,8 "Built target vblk-cli-persist"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=5,6,7 "Built target vblk-cli-persist"
 .PHONY : CMakeFiles/vblk-cli-persist.dir/all
 
 # Build rule for subdir invocation for target.
@@ -188,41 +159,14 @@ CMakeFiles/clean-artifacts.dir/clean:
 .PHONY : CMakeFiles/clean-artifacts.dir/clean
 
 #=============================================================================
-# Target rules for target CMakeFiles/test-multi.dir
-
-# All Build rule for target.
-CMakeFiles/test-multi.dir/all: CMakeFiles/vblk-cli-short.dir/all
-CMakeFiles/test-multi.dir/all: CMakeFiles/vblk-server.dir/all
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-multi.dir/build.make CMakeFiles/test-multi.dir/depend
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-multi.dir/build.make CMakeFiles/test-multi.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=4 "Built target test-multi"
-.PHONY : CMakeFiles/test-multi.dir/all
-
-# Build rule for subdir invocation for target.
-CMakeFiles/test-multi.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 8
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/test-multi.dir/all
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 0
-.PHONY : CMakeFiles/test-multi.dir/rule
-
-# Convenience name for target.
-test-multi: CMakeFiles/test-multi.dir/rule
-.PHONY : test-multi
-
-# clean rule for target.
-CMakeFiles/test-multi.dir/clean:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-multi.dir/build.make CMakeFiles/test-multi.dir/clean
-.PHONY : CMakeFiles/test-multi.dir/clean
-
-#=============================================================================
 # Target rules for target CMakeFiles/test-reconnect.dir
 
 # All Build rule for target.
-CMakeFiles/test-reconnect.dir/all: CMakeFiles/vblk-cli-short.dir/all
+CMakeFiles/test-reconnect.dir/all: CMakeFiles/vblk-cli-persist.dir/all
 CMakeFiles/test-reconnect.dir/all: CMakeFiles/vblk-server.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-reconnect.dir/build.make CMakeFiles/test-reconnect.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-reconnect.dir/build.make CMakeFiles/test-reconnect.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=5 "Built target test-reconnect"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=4 "Built target test-reconnect"
 .PHONY : CMakeFiles/test-reconnect.dir/all
 
 # Build rule for subdir invocation for target.
@@ -245,7 +189,6 @@ CMakeFiles/test-reconnect.dir/clean:
 # Target rules for target CMakeFiles/test-connection.dir
 
 # All Build rule for target.
-CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-cli-short.dir/all
 CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-cli-persist.dir/all
 CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-server.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-connection.dir/build.make CMakeFiles/test-connection.dir/depend
@@ -255,7 +198,7 @@ CMakeFiles/test-connection.dir/all: CMakeFiles/vblk-server.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/test-connection.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 11
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 8
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/test-connection.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 0
 .PHONY : CMakeFiles/test-connection.dir/rule
@@ -273,9 +216,8 @@ CMakeFiles/test-connection.dir/clean:
 # Target rules for target CMakeFiles/test-all.dir
 
 # All Build rule for target.
-CMakeFiles/test-all.dir/all: CMakeFiles/test-multi.dir/all
-CMakeFiles/test-all.dir/all: CMakeFiles/test-reconnect.dir/all
 CMakeFiles/test-all.dir/all: CMakeFiles/test-connection.dir/all
+CMakeFiles/test-all.dir/all: CMakeFiles/test-reconnect.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-all.dir/build.make CMakeFiles/test-all.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-all.dir/build.make CMakeFiles/test-all.dir/build
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=2 "Built target test-all"
@@ -283,7 +225,7 @@ CMakeFiles/test-all.dir/all: CMakeFiles/test-connection.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/test-all.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 14
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 10
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/test-all.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/qzq/code/vbk/build/CMakeFiles 0
 .PHONY : CMakeFiles/test-all.dir/rule

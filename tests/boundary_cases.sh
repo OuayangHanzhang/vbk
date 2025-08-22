@@ -116,7 +116,7 @@ run_cli tmp_flood.txt \
 	"reconnect szok" \
 	"${writes[@]}" \
 	status status status status status status status status status status
-grep -c '请求完成' tmp_flood.txt | grep -q '[1-9][0-9]*' || { echo '--- 洪水输出 ---'; sed -n '1,240p' tmp_flood.txt; echo '----------------'; fail "洪水无完成"; }
+grep -E -c '(请求完成|异步完成)' tmp_flood.txt | grep -q '[1-9][0-9]*' || { echo '--- 洪水输出 ---'; sed -n '1,240p' tmp_flood.txt; echo '----------------'; fail "洪水无完成"; }
 
 ###############################################################################
 # 6. 断线重连 (需 token)

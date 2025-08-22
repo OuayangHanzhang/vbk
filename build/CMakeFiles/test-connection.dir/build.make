@@ -67,10 +67,9 @@ include CMakeFiles/test-connection.dir/compiler_depend.make
 include CMakeFiles/test-connection.dir/progress.make
 
 CMakeFiles/test-connection: vblk-server
-CMakeFiles/test-connection: vblk-cli-short
 CMakeFiles/test-connection: vblk-cli-persist
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/qzq/code/vbk/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Running connection mode comparison test"
-	cd /home/qzq/code/vbk && /home/qzq/code/vbk/scripts/test_connection_comparison.sh
+	cd /home/qzq/code/vbk && /home/qzq/code/vbk/tests/test_connection_comparison.sh
 
 test-connection: CMakeFiles/test-connection
 test-connection: CMakeFiles/test-connection.dir/build.make

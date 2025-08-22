@@ -59,7 +59,7 @@ struct session_dev {
 };
 
 /* 任务追踪: 用于完成日志与异步状态查询 */
-struct task_entry { uint32_t req_id; int is_write; uint64_t submit_ms; uint64_t offset; uint32_t length; char file[128]; uint16_t head_desc; uint16_t resp_desc; int done; struct session_dev *dev; };
+struct task_entry { uint32_t req_id; int is_write; int is_async; uint64_t submit_ms; uint64_t offset; uint32_t length; char file[128]; uint16_t head_desc; uint16_t resp_desc; int done; struct session_dev *dev; };
 
 /* 全局设备列表 & 当前活动设备 (use 命令切换) */
 static struct session_dev g_devs[16]; 
@@ -71,6 +71,8 @@ static int task_count = 0;
 /* 长连接套接字 (所有管理命令复用) */
 static int g_persistent_sock = -1;
 static int g_connected = 0;
+/* 异步日志总开关：设置环境变量 VBLK_ASYNC_LOG=0 可关闭 */
+static int g_log_async = 1;
 
 /*
  * drain_all: 在重连或退出前等待未完成请求 (最多 max_ms 毫秒)
@@ -365,9 +367,15 @@ static void poll_dev(struct session_dev *d) {
         uint64_t dur = (submit_ms && finish_ms >= submit_ms) ? (finish_ms - submit_ms) : 0;
         complete_task(req_id);
         if (task) {
-            printf("请求完成: id=%u 类型=%s 长度=%u 提交=%s 完成=%s 耗时=%" PRIu64 "ms 状态=%u\n",
-                   req_id, task->is_write ? "写" : "读", resp->length,
-                   submit_buf, finish_buf, dur, resp->status);
+            if (task->is_async && g_log_async) {
+                printf("[异步完成] id=%u 类型=%s 长度=%u 提交=%s 完成=%s 耗时=%" PRIu64 "ms 状态=%u (last_used=%u used_idx=%u)\n",
+                       req_id, task->is_write ? "写" : "读", resp->length,
+                       submit_buf, finish_buf, dur, resp->status, d->last_used, d->used->idx);
+            } else {
+                printf("请求完成: id=%u 类型=%s 长度=%u 提交=%s 完成=%s 耗时=%" PRIu64 "ms 状态=%u\n",
+                       req_id, task->is_write ? "写" : "读", resp->length,
+                       submit_buf, finish_buf, dur, resp->status);
+            }
         } else {
             printf("请求完成: id=%u 长度=%u 完成=%s 状态=%u\n",
                    req_id, resp->length, finish_buf, resp->status);
@@ -720,11 +728,13 @@ static void submit_rw(struct session_dev *d, int is_write, const char *file, uin
         d->desc[resp].flags = VRING_DESC_F_WRITE;
         d->desc[resp].next = 0;
         
-        // 提交到avail环
-        uint16_t slot = d->avail->idx % d->depth;
-        d->avail->ring[slot] = head;
-        __sync_synchronize();
-        d->avail->idx++;
+    // 提交到avail环
+    uint16_t pre_avail = d->avail->idx;
+    uint16_t pre_used = d->used->idx;
+    uint16_t slot = d->avail->idx % d->depth;
+    d->avail->ring[slot] = head;
+    __sync_synchronize();
+    d->avail->idx++;
         
         // 增加pending计数
         d->pending_requests++;
@@ -733,11 +743,20 @@ static void submit_rw(struct session_dev *d, int is_write, const char *file, uin
         if (te) {
             te->req_id = req_id;
             te->is_write = is_write;
+            te->is_async = async;
             te->submit_ms = now_ms();
             te->offset = offset;
             te->length = chunk;
             strncpy(te->file, file, sizeof(te->file) - 1);
             te->dev = d;
+            te->head_desc = head;
+            te->resp_desc = resp;
+        }
+        if (async && g_log_async) {
+            int data_desc = (int)need_desc - 2;
+         printf("[异步提交] 设备=%s id=%u 类型=%s 偏移=%" PRIu64 " 长度=%zu 片段=%d head=%u resp=%u avail=%u->%u used=%u 待处理=%u/%u\n",
+             d->name, req_id, is_write?"写":"读", (uint64_t)offset, chunk, data_desc, head, resp,
+                   pre_avail, d->avail->idx, pre_used, d->pending_requests, d->client_limit);
         }
         
     remaining -= chunk;
@@ -766,6 +785,8 @@ static void submit_rw(struct session_dev *d, int is_write, const char *file, uin
                 }
             }
             poll_dev(d);
+        } else if (g_log_async) {
+            printf("[异步返回] 已提交请求，当前待处理=%u 限制=%u (可继续提交/执行其他命令)\n", d->pending_requests, d->client_limit);
         }
         
     if (async && remaining) poll_all();
@@ -819,10 +840,11 @@ static void cmd_status() {
     for (int i = 0; i < task_count; i++) {
         if (!tasks[i].done) {
             if (pending == 0) printf("本地待完成请求:\n");
-            printf("  id=%u 设备=%s 类型=%s 长度=%u 文件=%s\n",
+         printf("  id=%u 设备=%s 类型=%s(%s) 长度=%u 文件=%s\n",
                    tasks[i].req_id,
                    tasks[i].dev ? tasks[i].dev->name : "?",
-                   tasks[i].is_write ? "写入" : "读取",
+             tasks[i].is_write ? "写入" : "读取",
+             tasks[i].is_async ? "异步" : "同步",
                    tasks[i].length,
                    tasks[i].file);
             pending++;
@@ -884,6 +906,8 @@ static void cmd_help() {
 int main() {
     printf("=== vblk 虚拟块设备系统 - 长连接CLI ===\n");
     printf("长连接模式：一次连接，多次命令。输入 'help' 查看帮助，'quit' 退出。\n\n");
+    const char *elog = getenv("VBLK_ASYNC_LOG");
+    if (elog && strcmp(elog, "0") == 0) g_log_async = 0;
     
     char line[256];
     while (1) {

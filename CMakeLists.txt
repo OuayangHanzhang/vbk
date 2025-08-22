@@ -27,11 +27,6 @@ file(GLOB SERVER_SOURCES
     "src/common/*.c"
 )
 
-set(CLI_MULTI_SOURCES
-    src/client/cli_multi.c
-    src/common/util.c
-)
-
 set(CLI_PERSIST_SOURCES
     src/client/cli_persistent.c
     src/common/util.c
@@ -39,22 +34,20 @@ set(CLI_PERSIST_SOURCES
 
 # 创建可执行文件
 add_executable(vblk-server ${SERVER_SOURCES})
-add_executable(vblk-cli-short ${CLI_MULTI_SOURCES})
 add_executable(vblk-cli-persist ${CLI_PERSIST_SOURCES})
 
 # 链接库
 target_link_libraries(vblk-server pthread)
-target_link_libraries(vblk-cli-short pthread)
 target_link_libraries(vblk-cli-persist pthread)
 
 # 设置输出目录
-set_target_properties(vblk-server vblk-cli-short vblk-cli-persist
+set_target_properties(vblk-server vblk-cli-persist
     PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
 
 # 安装规则
-install(TARGETS vblk-server vblk-cli-short vblk-cli-persist
+install(TARGETS vblk-server vblk-cli-persist
     RUNTIME DESTINATION bin
 )
 
@@ -80,30 +73,23 @@ add_custom_target(clean-artifacts
 )
 
 # 添加测试目标
-add_custom_target(test-multi
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_multi.sh
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    DEPENDS vblk-server vblk-cli-short
-    COMMENT "Running multi-device test"
-)
-
 add_custom_target(test-reconnect
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_reconnect_recovery.sh
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_reconnect_recovery.sh
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    DEPENDS vblk-server vblk-cli-short
+    DEPENDS vblk-server vblk-cli-persist
     COMMENT "Running reconnect recovery test"
 )
 
 add_custom_target(test-connection
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_connection_comparison.sh
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_connection_comparison.sh
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    DEPENDS vblk-server vblk-cli-short vblk-cli-persist
+    DEPENDS vblk-server vblk-cli-persist
     COMMENT "Running connection mode comparison test"
 )
 
 # 添加全部测试目标
 add_custom_target(test-all
-    DEPENDS test-multi test-reconnect test-connection
+    DEPENDS test-reconnect test-connection
     COMMENT "Running all tests"
 )
 
@@ -122,37 +108,11 @@ endif()
 message(STATUS "")
 message(STATUS "构建目标:")
 message(STATUS "  vblk-server       - 虚拟块设备服务器")
-message(STATUS "  vblk-cli-short    - 短连接模式客户端")
 message(STATUS "  vblk-cli-persist  - 长连接模式客户端")
 message(STATUS "")
 message(STATUS "=======================================")
 message(STATUS "")
 
-# 启用测试框架（可选）
-enable_testing()
-
-# 添加CTest测试
-add_test(NAME MultiDeviceTest
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_multi.sh
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-add_test(NAME ReconnectRecoveryTest
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_reconnect_recovery.sh
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-add_test(NAME ConnectionComparisonTest
-    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_connection_comparison.sh
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-# 设置测试属性
-set_tests_properties(MultiDeviceTest ReconnectRecoveryTest ConnectionComparisonTest
-    PROPERTIES
-    TIMEOUT 60
-    LABELS "integration"
-)
 
 # 添加CPack支持（打包）
 set(CPACK_PACKAGE_NAME "vblk")

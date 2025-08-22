@@ -17,7 +17,7 @@
 src/
    common/          公共协议、工具与 vring 辅助
    server/          服务器：设备、worker、FD 发送
-   client/          多种客户端 (短连接 / 长连接 / 多设备 REPL)
+   client/          长连接客户端
 scripts/           测试与清理脚本
 tests/             集成/边界测试脚本
 CMakeLists.txt     CMake 构建入口
@@ -30,9 +30,7 @@ CMAKE_GUIDE.md     详细 CMake 使用说明
 | 可执行文件 | 角色 | 特点 |
 |------------|------|------|
 | vblk-server | 服务端 | 监听 `/tmp/vblk.sock`，创建设备与共享内存，worker 处理请求 |
-| vblk-cli-short | 短连接客户端 | 每命令新建连接，易脚本化 |
 | vblk-cli-persist | 长连接客户端 | 复用连接，降低开销 |
-| (cli_multi.c) | 多设备交互 CLI | REPL；支持 create/start/use/write/read/status/reconnect |
 
 ---
 ## 架构与数据流
@@ -102,7 +100,7 @@ mkdir -p build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
 make -j$(nproc)
 ```
-常用目标：`vblk-server` / `vblk-cli-short` / `vblk-cli-persist` / `make test-all` / `make package` / `make install`。
+常用目标：`vblk-server` / `vblk-cli-persist` / `make test-all` / `make package` / `make install`。
 
 ### 传统 Makefile
 ```bash
@@ -134,14 +132,8 @@ vblk> quit
 ```
 
 ---
-## 客户端模式对比
-| 模式 | 连接策略 | 场景 | 优点 | 缺点 |
-|------|----------|------|------|------|
-| 短连接 (`vblk-cli-short`) | 每命令新连接 | 零散脚本 | 实现简单 | 额外系统调用开销 |
-| 长连接 (`vblk-cli-persist`) | 单连接复用 | 高频/交互 | 低延迟/高吞吐 | 需管理状态 |
-| 多设备 REPL (`cli_multi.c`) | 单进程多会话 | 调试/演示 | 支持重连/节流 | 复杂度更高 |
-
-4 命令测试：短连接 0.013s vs 长连接 0.008s (~38% 减少)。
+## 客户端模式
+当前保留长连接模式 (`vblk-cli-persist`)：单连接复用，适合高频/交互场景，低延迟/高吞吐。
 
 ---
 ## 重连与 Token
@@ -168,18 +160,17 @@ vblk> quit
 
 ---
 ## 测试 🧪
-脚本（`scripts/`）：
+脚本（`tests/` 与 `scripts/`）：
 | 脚本 | 功能 |
 |------|------|
-| test_multi.sh | 多设备创建/读写/校验 |
-| test_reconnect_recovery.sh | 重连 + 状态恢复 |
-| test_connection_comparison.sh | 连接模式性能对比 |
-| clean_artifacts.sh | 清理生成/临时文件 |
+| tests/test_reconnect_recovery.sh | 重连 + 状态恢复 |
+| tests/test_connection_comparison.sh | 连接模式性能对比（基于长连接） |
+| scripts/clean_artifacts.sh | 清理生成/临时文件 |
 运行：
 ```bash
 make test-all
 ctest --verbose
-./scripts/test_multi.sh
+./tests/test_reconnect_recovery.sh
 ```
 
 ---
@@ -201,9 +192,8 @@ make package   # 生成 TGZ / (可能) DEB
 |------|------|
 | src/server/device.c | 设备结构体 / 创建启动删除 / vring 初始化 / worker & I/O |
 | src/server/server_main.c | unix socket 监听 + JSON 命令解析 + FD 发送 |
-| src/client/cli_multi.c | 多设备 REPL + I/O 提交 + 自适应节流 + 重连 |
 | src/client/cli_persistent.c | 长连接简化客户端 |
-| src/client/cli.c | 短连接示例 |
+| src/client/cli.c | 示例客户端 |
 | src/common/protocol.h | 常量 / 结构定义 |
 | src/common/util.c/.h | 时间与辅助函数 |
 | src/common/vring_helper.h | vring 结构体与标志 |
@@ -226,23 +216,6 @@ make package   # 生成 TGZ / (可能) DEB
 
 
 ---
-## 多设备 CLI 命令表
-```
-create <name> <size_bytes> <queue_depth>
-start <name>
-reconnect <name>
-delete <name>
-use <name>
-devices
-write <file> <offset> [async]
-read <outfile> <offset> <length> [async]
-status      # 本地未完成请求
-sstatus     # 服务端聚合状态
-quit
-```
-注意：offset/length/文件大小需 512B 对齐；单请求最大 64K；更大读写自动拆分。
-
----
 ## 测试规划（概要）
 1. 队列/容量/对齐参数校验
 2. 读写 4K / 64K / >64K 拆分
@@ -250,18 +223,3 @@ quit
 4. 设备删除 (空闲 / 忙状态)
 5. 重连恢复 (used 同步 / 描述符重置)
 
-## CLI 命令速查
-```
-create <name> <size_bytes> <queue_depth>
-start <name>
-reconnect <name>
-delete <name>
-use <name>
-devices
-write <file> <offset> [async]
-read <outfile> <offset> <length> [async]
-status
-sstatus
-quit
-```
-约束：offset/length/文件大小 512B 对齐；单请求 ≤64K，自动拆分读写。

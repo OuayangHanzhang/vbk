@@ -85,16 +85,6 @@ package_source:
 package_source/fast: package_source
 .PHONY : package_source/fast
 
-# Special rule for the target test
-test:
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Running tests..."
-	/usr/bin/ctest --force-new-ctest-process $(ARGS)
-.PHONY : test
-
-# Special rule for the target test
-test/fast: test
-.PHONY : test/fast
-
 # Special rule for the target edit_cache
 edit_cache:
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "No interactive CMake dialog available..."
@@ -205,19 +195,6 @@ vblk-server/fast:
 .PHONY : vblk-server/fast
 
 #=============================================================================
-# Target rules for targets named vblk-cli-short
-
-# Build rule for target.
-vblk-cli-short: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 vblk-cli-short
-.PHONY : vblk-cli-short
-
-# fast build rule for target.
-vblk-cli-short/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/build
-.PHONY : vblk-cli-short/fast
-
-#=============================================================================
 # Target rules for targets named vblk-cli-persist
 
 # Build rule for target.
@@ -242,19 +219,6 @@ clean-artifacts: cmake_check_build_system
 clean-artifacts/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/clean-artifacts.dir/build.make CMakeFiles/clean-artifacts.dir/build
 .PHONY : clean-artifacts/fast
-
-#=============================================================================
-# Target rules for targets named test-multi
-
-# Build rule for target.
-test-multi: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test-multi
-.PHONY : test-multi
-
-# fast build rule for target.
-test-multi/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-multi.dir/build.make CMakeFiles/test-multi.dir/build
-.PHONY : test-multi/fast
 
 #=============================================================================
 # Target rules for targets named test-reconnect
@@ -295,30 +259,6 @@ test-all/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/test-all.dir/build.make CMakeFiles/test-all.dir/build
 .PHONY : test-all/fast
 
-src/client/cli_multi.o: src/client/cli_multi.c.o
-.PHONY : src/client/cli_multi.o
-
-# target to build an object file
-src/client/cli_multi.c.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.o
-.PHONY : src/client/cli_multi.c.o
-
-src/client/cli_multi.i: src/client/cli_multi.c.i
-.PHONY : src/client/cli_multi.i
-
-# target to preprocess a source file
-src/client/cli_multi.c.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.i
-.PHONY : src/client/cli_multi.c.i
-
-src/client/cli_multi.s: src/client/cli_multi.c.s
-.PHONY : src/client/cli_multi.s
-
-# target to generate assembly for a file
-src/client/cli_multi.c.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/client/cli_multi.c.s
-.PHONY : src/client/cli_multi.c.s
-
 src/client/cli_persistent.o: src/client/cli_persistent.c.o
 .PHONY : src/client/cli_persistent.o
 
@@ -349,7 +289,6 @@ src/common/util.o: src/common/util.c.o
 # target to build an object file
 src/common/util.c.o:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-server.dir/build.make CMakeFiles/vblk-server.dir/src/common/util.c.o
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/common/util.c.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-persist.dir/build.make CMakeFiles/vblk-cli-persist.dir/src/common/util.c.o
 .PHONY : src/common/util.c.o
 
@@ -359,7 +298,6 @@ src/common/util.i: src/common/util.c.i
 # target to preprocess a source file
 src/common/util.c.i:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-server.dir/build.make CMakeFiles/vblk-server.dir/src/common/util.c.i
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/common/util.c.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-persist.dir/build.make CMakeFiles/vblk-cli-persist.dir/src/common/util.c.i
 .PHONY : src/common/util.c.i
 
@@ -369,7 +307,6 @@ src/common/util.s: src/common/util.c.s
 # target to generate assembly for a file
 src/common/util.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-server.dir/build.make CMakeFiles/vblk-server.dir/src/common/util.c.s
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-short.dir/build.make CMakeFiles/vblk-cli-short.dir/src/common/util.c.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/vblk-cli-persist.dir/build.make CMakeFiles/vblk-cli-persist.dir/src/common/util.c.s
 .PHONY : src/common/util.c.s
 
@@ -435,18 +372,12 @@ help:
 	@echo "... package"
 	@echo "... package_source"
 	@echo "... rebuild_cache"
-	@echo "... test"
 	@echo "... clean-artifacts"
 	@echo "... test-all"
 	@echo "... test-connection"
-	@echo "... test-multi"
 	@echo "... test-reconnect"
 	@echo "... vblk-cli-persist"
-	@echo "... vblk-cli-short"
 	@echo "... vblk-server"
-	@echo "... src/client/cli_multi.o"
-	@echo "... src/client/cli_multi.i"
-	@echo "... src/client/cli_multi.s"
 	@echo "... src/client/cli_persistent.o"
 	@echo "... src/client/cli_persistent.i"
 	@echo "... src/client/cli_persistent.s"

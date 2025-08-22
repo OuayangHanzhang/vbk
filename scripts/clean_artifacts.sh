@@ -51,6 +51,6 @@ fi
 echo "=== 清理完成 ==="
 echo "保留的文件："
 echo "  - 源代码 (src/)"
-echo "  - 编译后的二进制文件 (vblk-server, vblk-cli-persist, vblk-cli-short)"
+echo "  - 编译后的二进制文件 (vblk-server, vblk-cli-persist)"
 echo "  - 项目文档 (README.md, Makefile)"
 echo "  - 核心测试脚本 (scripts/test_multi.sh)"
