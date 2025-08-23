@@ -61,15 +61,22 @@ EOF
 sleep 0.05; done; }
 
 info "并发创建三个设备并进行读写校验"
-client_work devA 1 &
-client_work devB 2 &
-client_work devC 3 &
+client_work devA 1 & PID_A=$!
+client_work devB 2 & PID_B=$!
+client_work devC 3 & PID_C=$!
 
 info "并发 status 压力 (2 个客户端 * 40 次)"
-client_status_spam 40 &
-client_status_spam 40 &
+client_status_spam 40 & PID_S1=$!
+client_status_spam 40 & PID_S2=$!
 
-wait
+# 等待创建设备与初次读写完成，确保 token 已生成
+wait $PID_A $PID_B $PID_C
+# 等待 status 干扰结束（不影响 token，但便于收敛）
+wait $PID_S1 $PID_S2
+
+# 保障 token 文件存在再进行重连
+for i in $(seq 1 50); do [ -f .vblk_token_devA ] && break; sleep 0.1; done
+[ -f .vblk_token_devA ] || { echo "未找到 .vblk_token_devA，重连前置条件失败"; exit 1; }
 
 # 断线重连路径验证（对其中一个设备）
 info "验证断线重连 + 再次读写"
