@@ -63,10 +63,20 @@ static void handle_client(int cfd) {
         rlen += (size_t)n; rbuf[rlen] = '\0';
         char *start = rbuf;
         while (1) {
-            size_t remain_len = rbuf + rlen - start;
+            size_t remain_len = (size_t)(rbuf + rlen - start);
             char *nl = memchr(start, '\n', remain_len);
-            if (!nl) break;
-            size_t linelen = (size_t)(nl - start);
+            size_t linelen = 0;
+            if (nl) {
+                linelen = (size_t)(nl - start);
+            } else {
+                // 兼容：没有换行但缓冲区以 '}' 结束，视作完整一条 JSON
+                if (remain_len > 0 && start[remain_len - 1] == '}') {
+                    linelen = remain_len;
+                    nl = start + remain_len; // 指向末尾
+                } else {
+                    break;
+                }
+            }
             char buf[2048];
             if (linelen >= sizeof(buf)) linelen = sizeof(buf) - 1;
             memcpy(buf, start, linelen);
@@ -181,8 +191,11 @@ static void handle_client(int cfd) {
                 dprintf(cfd, "{\"ok\":false,\"err\":\"未知命令\"}\n");
             }
 
-            // 消费了一行，滑动窗口
-            start = nl + 1;
+            // 消费了一条，滑动窗口
+            if (nl && nl < rbuf + rlen && *nl == '\n')
+                start = nl + 1;
+            else
+                start = nl; // 指向末尾（无换行情况）
         }
         // 将未处理的尾部移动到起始，保留半包
         size_t keep = (size_t)(rbuf + rlen - start);

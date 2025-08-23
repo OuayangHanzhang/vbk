@@ -145,13 +145,20 @@ static int send_command(const char *cmd, char *response, size_t resp_size) {
         g_connected = 0;  // 标记连接断开
         return -1;
     }
-    
+    // 设置接收超时，避免无响应时长期阻塞
+    struct timeval tv = {3, 0};
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
     ssize_t n = read(sock, response, resp_size - 1);
     if (n <= 0) {
         if (n == 0) {
             printf("[长连接] 服务器关闭了连接\n");
         } else {
-            perror("read response");
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                printf("[错误] 等待服务器响应超时\n");
+            } else {
+                perror("read response");
+            }
         }
         g_connected = 0;
         return -1;
